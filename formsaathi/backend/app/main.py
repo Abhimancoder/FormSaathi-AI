@@ -14,11 +14,18 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.models import ApplicantProfile, build_profile_leniently, merge_profiles
+from app.models import (
+    ApplicantProfile,
+    DetectedFormStructure,
+    build_profile_leniently,
+    merge_profiles,
+)
 from app.services import (
+    analyze_form_document,
     answer_rag_query,
     build_field_mappings,
     classify_form_sections,
+    detect_form_structure,
     extract_entities_from_message,
     extract_text_from_image,
     generate_application_pdf,
@@ -101,6 +108,11 @@ class ConfirmMappingRequest(BaseModel):
     target_field: str
     confirmed_value: Any
     is_verified: bool = True
+
+
+class FormStructureRequest(BaseModel):
+    lines: Optional[list[str]] = None
+    filename: Optional[str] = "form_template.pdf"
 
 
 # ---------------------------------------------------------------------------
@@ -315,6 +327,68 @@ def confirm_field_mapping(payload: ConfirmMappingRequest, request: Request, resp
         "profile": _mask_profile_aadhaar(updated_profile.model_dump()),
         "completion_percentage": updated_profile.completion_percentage(),
         "missing_fields": updated_profile.missing_fields()
+    }
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Form Structure Detection Endpoints (Milestone 4.1)
+# ---------------------------------------------------------------------------
+
+@app.post("/api/forms/analyze")
+async def analyze_form_upload(
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...)
+):
+    """
+    Ingests an application form template (PDF or image), performs OpenCV preprocessing
+    and EasyOCR extraction, and returns structured detected form fields, mandatory indicators,
+    and sections with full page and bounding box provenance.
+    """
+    session = resolve_session(request, response)
+    contents = await validate_and_read_upload(file)
+
+    try:
+        detected_form = analyze_form_document(contents, file.filename or "form_template.pdf")
+        session.detected_form = detected_form.model_dump()
+        return {
+            "success": True,
+            "session_id": session.session_id,
+            "form": detected_form.model_dump(),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Form analysis failed: {str(exc)}")
+
+
+@app.post("/api/forms/detect-structure")
+def detect_form_structure_from_lines(
+    payload: FormStructureRequest,
+    request: Request,
+    response: Response
+):
+    """
+    Direct endpoint to analyze form structure from recognized text lines,
+    detecting labels, mandatory indicators, table columns, and sections.
+    """
+    session = resolve_session(request, response)
+    lines = payload.lines or []
+    detected_form = detect_form_structure(lines, filename=payload.filename or "template.pdf")
+    session.detected_form = detected_form.model_dump()
+    return {
+        "success": True,
+        "session_id": session.session_id,
+        "form": detected_form.model_dump(),
+    }
+
+
+@app.get("/api/forms/detected")
+def get_current_detected_form(request: Request, response: Response):
+    """Retrieve the currently analyzed form structure for calling session."""
+    session = resolve_session(request, response)
+    return {
+        "session_id": session.session_id,
+        "has_form": session.detected_form is not None,
+        "form": session.detected_form,
     }
 
 

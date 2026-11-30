@@ -472,3 +472,80 @@ class DocumentOCRResult(BaseModel):
     requires_manual_review: bool = False
     parsed_fields: dict[str, Any] = {}
     assistant_message: str = ""
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Form Structure Detection & Field Models (Milestone 4.1)
+# ---------------------------------------------------------------------------
+
+class FormFieldType(str, Enum):
+    """Categorization of detected form input widgets and fillable elements."""
+    TEXT = "text"
+    NUMBER = "number"
+    DATE = "date"
+    CHECKBOX = "checkbox"
+    RADIO = "radio"
+    TABLE_CELL = "table_cell"
+    SIGNATURE = "signature"
+    ADDRESS = "address"
+    UNKNOWN = "unknown"
+
+
+class DetectedFormField(BaseModel):
+    """
+    Structured model for an individual fillable input field detected on a form.
+    Separates OCR recognition confidence from field label detection confidence,
+    and preserves exact page and bounding box provenance.
+    """
+    field_id: str = Field(..., description="Unique field identifier, e.g. 'fld_p1_001'")
+    label_raw: str = Field(..., description="Raw text of the label as recognized by OCR")
+    label_clean: str = Field(..., description="Cleaned, human-readable label without numbers or punctuation")
+    label_en: Optional[str] = Field(default=None, description="English label translation or standard name")
+    label_hi: Optional[str] = Field(default=None, description="Devanagari Hindi label translation or standard name")
+    field_type: FormFieldType = Field(default=FormFieldType.TEXT, description="Detected widget/input type")
+    section_type: str = Field(default="personal_information", description="Semantic section classification")
+    section_title: str = Field(default="Personal Information", description="Human-readable section title")
+    is_required: bool = Field(default=False, description="True if form explicitly marks this field mandatory (* or text)")
+    is_optional: bool = Field(default=False, description="True if form explicitly marks this field optional")
+    requirement_source: str = Field(default="default", description="'explicit_asterisk', 'explicit_text', 'inferred', or 'default'")
+    existing_value: Optional[str] = Field(default=None, description="Pre-filled value if form is partially completed")
+    suggested_profile_key: Optional[str] = Field(default=None, description="Canonical ApplicantProfile key e.g. 'personal.full_name'")
+    page_number: int = Field(default=1, description="1-based page number where field appears")
+    bbox: Optional[OCRBoundingBox] = Field(default=None, description="Bounding box of label or input area")
+    ocr_confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="OCR text recognition confidence score")
+    detection_confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="Field boundary/semantic detection confidence score")
+    is_inferred: bool = Field(default=False, description="True if label or property was inferred rather than explicitly printed")
+    requires_review: bool = Field(default=False, description="True if field has ambiguous label or low detection confidence")
+    review_reason: Optional[str] = Field(default=None, description="Explanation for requiring manual review")
+    choices: list[str] = Field(default_factory=list, description="Available option choices for radio/checkbox groups")
+    table_metadata: Optional[dict[str, Any]] = Field(default=None, description="Row/col/header metadata if inside a table")
+
+
+class DetectedFormSection(BaseModel):
+    """Group of detected fields belonging to a single semantic section of a form."""
+    section_id: str
+    section_type: str
+    title_en: str
+    title_hi: str
+    page_number: int = 1
+    fields: list[DetectedFormField] = Field(default_factory=list)
+    confidence: float = 1.0
+
+
+class DetectedFormStructure(BaseModel):
+    """Comprehensive representation of an analyzed blank or partially filled form template."""
+    form_id: str
+    filename: str
+    total_pages: int = 1
+    language_detected: str = "en"  # "en", "hi", "bilingual"
+    is_blank_form: bool = True
+    total_fields_detected: int = 0
+    required_fields_count: int = 0
+    optional_fields_count: int = 0
+    uncertain_fields_count: int = 0
+    sections: list[DetectedFormSection] = Field(default_factory=list)
+    flat_fields: list[DetectedFormField] = Field(default_factory=list)
+    tables_detected: int = 0
+    checkboxes_detected: int = 0
+    summary: str = ""
+    created_at: float = Field(default_factory=time.time)

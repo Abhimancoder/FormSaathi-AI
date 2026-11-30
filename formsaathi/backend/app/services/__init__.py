@@ -36,6 +36,10 @@ from app.services.field_mapping import (
     FieldMappingItem,
     build_field_mappings,
 )
+from app.services.form_structure_detector import (
+    detect_form_structure,
+    analyze_form_document,
+)
 
 __all__ = [
     "extract_text_from_image",
@@ -69,4 +73,6 @@ __all__ = [
     "FieldMappingBatch",
     "FieldMappingItem",
     "build_field_mappings",
+    "detect_form_structure",
+    "analyze_form_document",
 ]

@@ -30,6 +30,7 @@ class SessionData:
         self.last_errors: Dict[str, str] = {}
         self.verified_fields: set[str] = set()
         self.field_mappings: Dict[str, Dict[str, Any]] = {}
+        self.detected_form: Optional[Dict[str, Any]] = None
         self.created_at: float = time.time()
         self.last_accessed_at: float = time.time()
 
@@ -140,6 +141,7 @@ class SessionData:
             self.last_errors = {}
             self.verified_fields = set()
             self.field_mappings = {}
+            self.detected_form = None
             self.last_accessed_at = time.time()
 
 
