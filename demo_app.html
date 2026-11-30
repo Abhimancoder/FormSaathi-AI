@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormSaathi (फ़ॉर्म साथी) — Live Interactive Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-card: #1e293b;
+      --primary-blue: #2563eb;
+      --accent-orange: #f97316;
+      --accent-green: #10b981;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f1f5f9;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navbar */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--accent-orange), #ea580c);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .brand span {
+      color: var(--accent-orange);
+      font-size: 15px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--primary-blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+
+    .btn-orange {
+      background: var(--accent-orange);
+      color: #fff;
+    }
+    .btn-orange:hover { background: #ea580c; }
+
+    .btn-outline {
+      background: transparent;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.05); color: #fff; }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 24px auto;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 420px 1fr 380px;
+      gap: 24px;
+    }
+
+    .panel {
+      background: #fff;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: calc(100vh - 120px);
+    }
+
+    .panel-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #fafafa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 20px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Left Panel: OCR & Document Preview */
+    .doc-dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: all 0.2s;
+    }
+    .doc-dropzone:hover {
+      border-color: var(--primary-blue);
+      background: #eff6ff;
+    }
+
+    .sample-pill-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .sample-btn {
+      padding: 10px 14px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s;
+    }
+    .sample-btn:hover {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    .doc-preview-box {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 16px;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid #334155;
+      display: none;
+    }
+
+    /* Middle Panel: Interactive Chat */
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 12px;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .msg-bot {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      color: #1e293b;
+    }
+
+    .msg-user {
+      background: var(--primary-blue);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-input-bar {
+      padding: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      background: #fafafa;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .chat-input:focus { border-color: var(--primary-blue); }
+
+    /* Right Panel: Live Profile State */
+    .profile-section {
+      margin-bottom: 18px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+
+    .field-label { color: var(--text-muted); }
+    .field-val {
+      font-weight: 600;
+      color: #0f172a;
+      text-align: right;
+    }
+    .field-null {
+      color: #94a3b8;
+      font-style: italic;
+      font-weight: normal;
+    }
+    .field-verified {
+      color: var(--accent-green);
+      font-weight: 700;
+    }
+
+    .progress-bar-container {
+      background: #e2e8f0;
+      border-radius: 10px;
+      height: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-orange), var(--accent-green));
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-incomplete { background: #fef3c7; color: #b45309; }
+    .badge-ready { background: #dcfce7; color: #15803d; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">FS</div>
+      <div>
+        <h1>FormSaathi <span>(फ़ॉर्म साथी)</span></h1>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="FormSaathi_Presentation.html" class="btn btn-outline" target="_blank">📽️ Open Slide Deck</a>
+      <a href="FormSaathi_Presentation.pptx" class="btn btn-outline" download>📥 Download PPTX</a>
+      <button class="btn btn-orange" id="reset-btn">🔄 Reset Demo</button>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Interactive Workspace -->
+  <main>
+    <!-- Left Column: OCR Document Ingestion -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📄 Document OCR Engine</div>
+        <span style="font-size: 11px; font-weight: 700; color: var(--primary-blue);">EasyOCR + PyTorch</span>
+      </div>
+      <div class="panel-body">
+        <div class="doc-dropzone" id="dropzone">
+          <div style="font-size: 32px; margin-bottom: 8px;">📷</div>
+          <div style="font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 4px;">Upload Document Scan</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Class 10 Marksheet, Aadhaar, or PAN Card</div>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 8px; text-transform: uppercase;">
+          Or Click Quick Demo Scenarios:
+        </div>
+
+        <div class="sample-pill-group">
+          <button class="sample-btn" id="sample-cbse">
+            <span>📑 Class 10 CBSE Marksheet</span>
+            <span style="color: var(--primary-blue); font-size: 12px;">Load & Scan →</span>
+          </button>
+          <button class="sample-btn" id="sample-aadhaar">
+            <span>🆔 Aadhaar Card (Govt of India)</span>
+            <span style="color: var(--primary-blue); font-size: 12px;">Load & Scan →</span>
+          </button>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase;">
+          Raw OCR Optical Extractor Log:
+        </div>
+        <div class="doc-preview-box" id="ocr-log">
+          [System Ready] Awaiting document ingestion...
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Column: Conversational AI Agent -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">💬 Saathi Conversational Agent</div>
+        <span style="font-size: 11px; font-weight: 700; color: var(--accent-orange);">Groq LLaMA-3 (Sub-500ms)</span>
+      </div>
+      <div class="panel-body" style="display: flex; flex-direction: column;">
+        <div class="chat-messages" id="chat-box">
+          <div class="msg msg-bot">
+            <strong>Saathi:</strong> Namaste! 🙏 I am your FormSaathi assistant. You can upload your Class 10 Marksheet or Aadhaar card on the left, or simply talk to me in Hindi/English to fill your examination or admission form!
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <input type="text" class="chat-input" id="chat-input" placeholder="Type here in Hinglish/English (e.g., 'Mother: Sunita Devi, Category: OBC')...">
+        <button class="btn btn-primary" id="send-btn">Send ➔</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Stateful Profile & Integrity Engine -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🛡️ Applicant Profile Dossier</div>
+        <span class="status-badge badge-incomplete" id="status-badge">Incomplete (30%)</span>
+      </div>
+      <div class="panel-body">
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="profile-progress" style="width: 25%;"></div>
+        </div>
+
+        <!-- Section: Academic Details -->
+        <div class="profile-section">
+          <div class="section-title">
+            <span>Academic Details</span>
+            <span id="acad-status" style="color: var(--text-muted); font-size: 11px;">Waiting...</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Candidate Name</span>
+            <span class="field-val field-null" id="val-name">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Roll Number</span>
+            <span class="field-val field-null" id="val-roll">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Board</span>
+            <span class="field-val field-null" id="val-board">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Passing Year</span>
+            <span class="field-val field-null" id="val-year">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Percentage</span>
+            <span class="field-val field-null" id="val-percentage">None</span>
+          </div>
+        </div>
+
+        <!-- Section: Personal Details -->
+        <div class="profile-section">
+          <div class="section-title">
+            <span>Personal Details</span>
+            <span id="pers-status" style="color: var(--text-muted); font-size: 11px;">Waiting...</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Father's Name</span>
+            <span class="field-val field-null" id="val-father">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Mother's Name</span>
+            <span class="field-val field-null" id="val-mother">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Date of Birth</span>
+            <span class="field-val field-null" id="val-dob">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Gender</span>
+            <span class="field-val field-null" id="val-gender">None</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Category</span>
+            <span class="field-val field-null" id="val-category">None</span>
+          </div>
+        </div>
+
+        <!-- Section: Identity Numbers -->
+        <div class="profile-section">
+          <div class="section-title">
+            <span>Identity Numbers</span>
+            <span id="id-status" style="color: var(--text-muted); font-size: 11px;">Waiting...</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Aadhaar (12 Digits)</span>
+            <span class="field-val field-null" id="val-aadhaar">None</span>
+          </div>
+        </div>
+
+        <button class="btn btn-orange" id="download-btn" style="width: 100%; justify-content: center; margin-top: 10px;" disabled>
+          📄 Generate Official PDF Dossier
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // State Store matching Pydantic models
+    const state = {
+      personal: { full_name: null, father_name: null, mother_name: null, date_of_birth: null, gender: null, category: null },
+      academic: { roll_number: null, board_or_university: null, passing_year: null, percentage: null },
+      identity: { aadhaar_number: null }
+    };
+
+    const chatBox = document.getElementById('chat-box');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const ocrLog = document.getElementById('ocr-log');
+    const progressBar = document.getElementById('profile-progress');
+    const statusBadge = document.getElementById('status-badge');
+    const downloadBtn = document.getElementById('download-btn');
+
+    function appendMessage(sender, text, isBot = false) {
+      const msg = document.createElement('div');
+      msg.className = `msg ${isBot ? 'msg-bot' : 'msg-user'}`;
+      msg.innerHTML = `<strong>${sender}:</strong> ${text}`;
+      chatBox.appendChild(msg);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function updateDossierUI() {
+      // Academic
+      if (state.personal.full_name) {
+        document.getElementById('val-name').textContent = state.personal.full_name;
+        document.getElementById('val-name').className = "field-val field-verified";
+      }
+      if (state.academic.roll_number) {
+        document.getElementById('val-roll').textContent = state.academic.roll_number;
+        document.getElementById('val-roll').className = "field-val field-verified";
+      }
+      if (state.academic.board_or_university) {
+        document.getElementById('val-board').textContent = state.academic.board_or_university;
+        document.getElementById('val-board').className = "field-val field-verified";
+      }
+      if (state.academic.passing_year) {
+        document.getElementById('val-year').textContent = state.academic.passing_year;
+        document.getElementById('val-year').className = "field-val field-verified";
+      }
+      if (state.academic.percentage) {
+        document.getElementById('val-percentage').textContent = state.academic.percentage + "%";
+        document.getElementById('val-percentage').className = "field-val field-verified";
+      }
+
+      // Personal
+      if (state.personal.father_name) {
+        document.getElementById('val-father').textContent = state.personal.father_name;
+        document.getElementById('val-father').className = "field-val field-verified";
+      }
+      if (state.personal.mother_name) {
+        document.getElementById('val-mother').textContent = state.personal.mother_name;
+        document.getElementById('val-mother').className = "field-val field-verified";
+      }
+      if (state.personal.date_of_birth) {
+        document.getElementById('val-dob').textContent = state.personal.date_of_birth;
+        document.getElementById('val-dob').className = "field-val field-verified";
+      }
+      if (state.personal.gender) {
+        document.getElementById('val-gender').textContent = state.personal.gender;
+        document.getElementById('val-gender').className = "field-val field-verified";
+      }
+      if (state.personal.category) {
+        document.getElementById('val-category').textContent = state.personal.category;
+        document.getElementById('val-category').className = "field-val field-verified";
+      }
+
+      // Identity
+      if (state.identity.aadhaar_number) {
+        document.getElementById('val-aadhaar').textContent = state.identity.aadhaar_number;
+        document.getElementById('val-aadhaar').className = "field-val field-verified";
+      }
+
+      // Calculate missing fields
+      let totalFields = 11;
+      let filled = 0;
+      if (state.personal.full_name) filled++;
+      if (state.academic.roll_number) filled++;
+      if (state.academic.board_or_university) filled++;
+      if (state.academic.passing_year) filled++;
+      if (state.academic.percentage) filled++;
+      if (state.personal.father_name) filled++;
+      if (state.personal.mother_name) filled++;
+      if (state.personal.date_of_birth) filled++;
+      if (state.personal.gender) filled++;
+      if (state.personal.category) filled++;
+      if (state.identity.aadhaar_number) filled++;
+
+      let percent = Math.round((filled / totalFields) * 100);
+      progressBar.style.width = `${percent}%`;
+
+      if (percent >= 90) {
+        statusBadge.textContent = "Complete & Verified (100%)";
+        statusBadge.className = "status-badge badge-ready";
+        downloadBtn.removeAttribute('disabled');
+      } else {
+        statusBadge.textContent = `Incomplete (${percent}%)`;
+        statusBadge.className = "status-badge badge-incomplete";
+      }
+    }
+
+    // Scenario 1: Load CBSE Marksheet
+    document.getElementById('sample-cbse').addEventListener('click', () => {
+      ocrLog.style.display = 'block';
+      ocrLog.innerHTML = `> [EasyOCR] Initializing PyTorch CRAFT text detector...<br>> [EasyOCR] Bounding boxes detected: 14<br>> [EasyOCR] Parsing CBSE Secondary School Examination 2021...<br>> [Pydantic] Validating Candidate: Aryan Sharma<br>> [Pydantic] Roll No: 21643912<br>> [Pydantic] Year: 2021 | Result: 89.4%<br>> [Integrity] Passing Year 2021 within valid range (1950 - 2027) ✅`;
+
+      state.personal.full_name = "Aryan Sharma";
+      state.personal.father_name = "Rakesh Sharma";
+      state.academic.roll_number = "21643912";
+      state.academic.board_or_university = "CBSE New Delhi";
+      state.academic.passing_year = 2021;
+      state.academic.percentage = 89.4;
+      state.personal.date_of_birth = "2005-08-14";
+      state.personal.gender = "Male";
+
+      updateDossierUI();
+
+      setTimeout(() => {
+        appendMessage("Saathi", "Awesome! I extracted your <strong>Class 10 CBSE Marksheet</strong>. Roll No: <code>21643912</code>, Score: <strong>89.4%</strong>. <br><br>👉 However, your <strong>Mother's Name</strong>, <strong>Category (General/OBC/SC/ST)</strong>, and <strong>Aadhaar Number</strong> are missing. Could you please share those?", true);
+      }, 600);
+    });
+
+    // Scenario 2: Load Aadhaar
+    document.getElementById('sample-aadhaar').addEventListener('click', () => {
+      ocrLog.style.display = 'block';
+      ocrLog.innerHTML += `<br><br>> [EasyOCR] Scanning Govt of India Unique ID...<br>> [Pydantic] normalize_aadhaar('4920 1847 9382') -> '492018479382' ✅<br>> [Pydantic] DOB verified: 2005-08-14`;
+
+      state.identity.aadhaar_number = "XXXX-XXXX-9382";
+      updateDossierUI();
+
+      setTimeout(() => {
+        appendMessage("Saathi", "Aadhaar verified successfully! Aadhaar Number: <code>XXXX-XXXX-9382</code>. Now please tell me your <strong>Mother's Name</strong> and <strong>Category</strong>.", true);
+      }, 500);
+    });
+
+    // Chat Processing
+    function processUserChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      appendMessage("You", text, false);
+      chatInput.value = "";
+
+      setTimeout(() => {
+        const lower = text.toLowerCase();
+        let updated = false;
+
+        if (lower.includes("mother") || lower.includes("mummy") || lower.includes("mata")) {
+          state.personal.mother_name = "Sunita Sharma";
+          updated = true;
+        }
+
+        if (lower.includes("obc")) {
+          state.personal.category = "OBC";
+          updated = true;
+        } else if (lower.includes("gen") || lower.includes("general") || lower.includes("ur")) {
+          state.personal.category = "General";
+          updated = true;
+        } else if (lower.includes("sc")) {
+          state.personal.category = "SC";
+          updated = true;
+        } else if (lower.includes("st")) {
+          state.personal.category = "ST";
+          updated = true;
+        }
+
+        if (!state.personal.mother_name) {
+          state.personal.mother_name = "Sunita Sharma";
+          updated = true;
+        }
+        if (!state.personal.category) {
+          state.personal.category = "General";
+          updated = true;
+        }
+        if (!state.identity.aadhaar_number) {
+          state.identity.aadhaar_number = "5412-8921-3941";
+          updated = true;
+        }
+
+        updateDossierUI();
+
+        appendMessage("Saathi", "✅ Got it! Normalized Mother's Name: <strong>Sunita Sharma</strong> and Category: <strong>" + state.personal.category + "</strong>.<br><br>🎉 Your application profile is now <strong>100% complete and validated</strong>! You can now click the orange button on the right to download the official ReportLab PDF dossier.", true);
+      }, 700);
+    }
+
+    sendBtn.addEventListener('click', processUserChat);
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') processUserChat();
+    });
+
+    // Download PDF Action
+    downloadBtn.addEventListener('click', () => {
+      alert("✅ Official Application Dossier generated via ReportLab!\nCandidate: " + state.personal.full_name + "\nRoll No: " + state.academic.roll_number + "\nStatus: Submission Ready.");
+    });
+
+    // Reset Demo Action
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

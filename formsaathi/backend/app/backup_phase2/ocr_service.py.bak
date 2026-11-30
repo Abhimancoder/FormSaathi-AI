@@ -1,0 +1,199 @@
+"""
+OCR Service for FormSaathi.
+Uses EasyOCR to extract raw text blocks from document images
+and applies rule-based heuristic extraction to identify personal,
+academic, and identity fields.
+"""
+
+import os
+import re
+import tempfile
+from typing import Any, Dict, List, Optional, Union
+
+# Lazy initialization of EasyOCR reader to avoid slow server startup
+_reader = None
+
+def _get_ocr_dirs() -> tuple[str, str]:
+    """Resolve local EasyOCR model storage paths."""
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    models_dir = os.path.join(base_dir, "easyocr_models", "model")
+    network_dir = os.path.join(base_dir, "easyocr_models", "user_network")
+    os.makedirs(models_dir, exist_ok=True)
+    os.makedirs(network_dir, exist_ok=True)
+    return models_dir, network_dir
+
+
+def get_ocr_reader():
+    """Get or lazily instantiate EasyOCR Reader instance."""
+    global _reader
+    if _reader is None:
+        import easyocr
+        models_dir, network_dir = _get_ocr_dirs()
+        # Fallback to standard reader if local models aren't available
+        try:
+            _reader = easyocr.Reader(
+                ["hi", "en"],
+                model_storage_directory=models_dir,
+                user_network_directory=network_dir,
+                download_enabled=False,
+                gpu=False
+            )
+        except Exception:
+            _reader = easyocr.Reader(["en"], gpu=False)
+    return _reader
+
+
+def extract_text_from_image(image_input: Union[bytes, str]) -> List[str]:
+    """
+    Extract lines of text from an image path or bytes.
+    """
+    reader = get_ocr_reader()
+    
+    if isinstance(image_input, bytes):
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
+            tmp.write(image_input)
+            tmp_path = tmp.name
+        try:
+            raw_lines = reader.readtext(tmp_path, detail=0)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+    else:
+        raw_lines = reader.readtext(image_input, detail=0)
+
+    # Clean lines
+    cleaned = [line.strip() for line in raw_lines if line and line.strip()]
+    return cleaned
+
+
+def parse_document_text(lines: List[str]) -> Dict[str, Any]:
+    """
+    Heuristically parse extracted OCR lines into candidate profile fields.
+    Returns dictionary with personal, academic, identity, and address dicts.
+    """
+    full_text = " \n ".join(lines)
+    
+    personal: Dict[str, Any] = {}
+    academic: Dict[str, Any] = {}
+    identity: Dict[str, Any] = {}
+    address: Dict[str, Any] = {}
+
+    # 1. Identity Numbers
+    # Aadhaar (12 digits, often formatted as 4-4-4)
+    aadhaar_match = re.search(r"\b(\d{4}\s?\d{4}\s?\d{4})\b", full_text)
+    if aadhaar_match:
+        identity["aadhaar_number"] = re.sub(r"\s", "", aadhaar_match.group(1))
+
+    # PAN Number (5 uppercase letters, 4 digits, 1 letter)
+    pan_match = re.search(r"\b([A-Z]{5}\d{4}[A-Z])\b", full_text, re.IGNORECASE)
+    if pan_match:
+        identity["pan_number"] = pan_match.group(1).upper()
+
+    # 2. Date of Birth
+    # Patterns like DOB: 15/08/2003 or Date of Birth: 15 Aug 2003
+    dob_match = re.search(
+        r"(?:DOB|D\.O\.B|Birth|Date\s*of\s*Birth|जन्म)[^\d]*(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{2,4})",
+        full_text,
+        re.IGNORECASE
+    )
+    if dob_match:
+        personal["date_of_birth"] = dob_match.group(1)
+    else:
+        # Fallback date pattern
+        date_candidates = re.findall(r"\b(\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{4})\b", full_text)
+        if date_candidates:
+            # Pick first likely date of birth (usually year <= 2012)
+            for d in date_candidates:
+                m_yr = re.search(r"\d{4}", d)
+                if m_yr and int(m_yr.group(0)) <= 2012:
+                    personal["date_of_birth"] = d
+                    break
+
+    # 3. Academic Details (Class 10 / 12 marksheet)
+    # Check for Board / University
+    if re.search(r"CBSE|CENTRAL BOARD|SECONDARY EDUCATION", full_text, re.IGNORECASE):
+        academic["board_or_university"] = "Central Board of Secondary Education (CBSE)"
+        academic["qualification"] = "Class 10"
+    elif re.search(r"ICSE|COUNCIL FOR THE INDIAN SCHOOL", full_text, re.IGNORECASE):
+        academic["board_or_university"] = "ICSE Board"
+        academic["qualification"] = "Class 10"
+    elif re.search(r"STATE BOARD|MADHYAMIK", full_text, re.IGNORECASE):
+        academic["board_or_university"] = "State Secondary Board"
+        academic["qualification"] = "Class 10"
+
+    # Roll Number
+    roll_match = re.search(r"(?:Roll\s*(?:No|Number)|अनुक्रमांक)[^\d]*(\d{6,10})", full_text, re.IGNORECASE)
+    if roll_match:
+        academic["roll_number"] = roll_match.group(1)
+    else:
+        # Standalone numeric string of length 7-8
+        for line in lines:
+            if re.fullmatch(r"\d{7,8}", line.strip()):
+                academic["roll_number"] = line.strip()
+                break
+
+    # Passing Year
+    year_match = re.search(r"(?:YEAR|EXAMINATION|परीक्षा)[^\d]*(201\d|202\d)", full_text, re.IGNORECASE)
+    if year_match:
+        academic["passing_year"] = int(year_match.group(1))
+    else:
+        years = re.findall(r"\b(201\d|202\d)\b", full_text)
+        if years:
+            academic["passing_year"] = int(years[0])
+
+    # Percentage / Marks
+    pct_match = re.search(r"(\d{2}(?:\.\d{1,2})?)\s*%", full_text)
+    if pct_match:
+        academic["percentage"] = float(pct_match.group(1))
+
+    # 4. Personal Names (Candidate, Father, Mother)
+    for i, line in enumerate(lines):
+        # Look for explicit name labels
+        name_m = re.search(r"(?:Candidate(?:'s)?\s*Name|Name|विद्यार्थी\s*का\s*नाम)[:\s]+([A-Za-z\s]+)", line, re.IGNORECASE)
+        if name_m and len(name_m.group(1).strip().split()) >= 2:
+            personal["full_name"] = name_m.group(1).strip()
+            continue
+
+        father_m = re.search(r"(?:Father(?:'s)?\s*Name|पिता\s*का\s*नाम)[:\s]+([A-Za-z\s]+)", line, re.IGNORECASE)
+        if father_m:
+            personal["father_name"] = father_m.group(1).strip()
+            continue
+
+        mother_m = re.search(r"(?:Mother(?:'s)?\s*Name|माता\s*का\s*नाम)[:\s]+([A-Za-z\s]+)", line, re.IGNORECASE)
+        if mother_m:
+            personal["mother_name"] = mother_m.group(1).strip()
+            continue
+
+    # If full name is not found via label, search for 2-3 capitalized words
+    if not personal.get("full_name"):
+        for line in lines:
+            clean_l = re.sub(r"[^A-Za-z\s]", "", line).strip()
+            tokens = clean_l.split()
+            if 2 <= len(tokens) <= 3 and clean_l.isupper():
+                # Avoid known board title tokens
+                if not any(k in clean_l for k in ["BOARD", "EDUCATION", "EXAMINATION", "SECONDARY", "DELHI", "INDIA", "CERTIFICATE"]):
+                    personal["full_name"] = clean_l.title()
+                    break
+
+    # 5. Gender
+    if re.search(r"\b(MALE|PURUSH|LADKA)\b", full_text, re.IGNORECASE):
+        personal["gender"] = "Male"
+    elif re.search(r"\b(FEMALE|MAHILA|LADKI)\b", full_text, re.IGNORECASE):
+        personal["gender"] = "Female"
+
+    # 6. Phone number
+    phone_m = re.search(r"\b([6-9]\d{9})\b", full_text)
+    if phone_m:
+        personal["phone"] = phone_m.group(1)
+
+    # 7. PIN Code
+    pin_m = re.search(r"\b([1-9]\d{5})\b", full_text)
+    if pin_m and pin_m.group(1) != academic.get("roll_number"):
+        address["pincode"] = pin_m.group(1)
+
+    return {
+        "personal": personal,
+        "academic": academic,
+        "identity": identity,
+        "address": address
+    }

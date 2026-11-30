@@ -1,0 +1,263 @@
+"""
+FormSaathi FastAPI Application.
+Main REST API backend serving document OCR extraction, conversational gap-filling,
+applicant profile management, and ReportLab PDF compilation.
+"""
+
+import os
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app.models import ApplicantProfile
+from app.services import (
+    extract_entities_from_message,
+    extract_text_from_image,
+    generate_application_pdf,
+    generate_assistant_response,
+    parse_document_text,
+    profile_manager,
+)
+from app.services.llm_service import GROQ_API_KEY, _is_valid_groq_key
+
+app = FastAPI(
+    title="FormSaathi API",
+    version="1.0.0",
+    description="Intelligent AI Companion for Indian Forms & Public Services"
+)
+
+# Enable CORS for all local and external origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ChatRequest(BaseModel):
+    message: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    personal: Optional[Dict[str, Any]] = None
+    academic: Optional[Dict[str, Any]] = None
+    identity: Optional[Dict[str, Any]] = None
+    address: Optional[Dict[str, Any]] = None
+
+
+# ---------------------------------------------------------------------------
+# API Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/health")
+def healthcheck():
+    """System health check verifying OCR, Groq LLM status, and API availability."""
+    return {
+        "status": "healthy",
+        "app": "FormSaathi",
+        "version": "1.0.0",
+        "groq_configured": _is_valid_groq_key(GROQ_API_KEY),
+        "ocr_engine": "EasyOCR + PyTorch",
+        "integrity_engine": "Pydantic v2",
+        "pdf_engine": "ReportLab"
+    }
+
+
+@app.get("/api/profile")
+def get_current_profile():
+    """Retrieve active applicant profile, completion percentage, and missing fields."""
+    profile = profile_manager.get_profile()
+    return {
+        "profile": profile.model_dump(),
+        "completion_percentage": profile.completion_percentage(),
+        "missing_fields": profile.missing_fields(),
+        "last_errors": profile_manager.get_last_errors()
+    }
+
+
+@app.post("/api/profile")
+def update_profile(payload: ProfileUpdateRequest):
+    """Manually update or correct any profile section."""
+    raw_dict = payload.model_dump(exclude_unset=True)
+    profile, errors = profile_manager.update_with_raw_dict(raw_dict)
+    return {
+        "success": True,
+        "profile": profile.model_dump(),
+        "completion_percentage": profile.completion_percentage(),
+        "missing_fields": profile.missing_fields(),
+        "errors": errors
+    }
+
+
+@app.post("/api/upload")
+async def upload_document(file: UploadFile = File(...)):
+    """
+    Upload a document image (Class 10/12 marksheet, Aadhaar, PAN).
+    Runs EasyOCR text extraction and updates the profile with verified fields.
+    """
+    if not file.content_type.startswith("image/") and not file.filename.lower().endswith((".jpg", ".jpeg", ".png")):
+        raise HTTPException(status_code=400, detail="Only image files (JPG, PNG) are supported for OCR.")
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    try:
+        # 1. OCR text extraction
+        extracted_lines = extract_text_from_image(contents)
+        # 2. Heuristic parsing
+        parsed_fields = parse_document_text(extracted_lines)
+        # 3. Lenient profile update
+        profile, errors = profile_manager.update_with_raw_dict(parsed_fields)
+
+        # 4. Generate assistant summary
+        completion_pct = profile.completion_percentage()
+        missing = profile.missing_fields()
+        assistant_msg = generate_assistant_response(parsed_fields, missing, completion_pct)
+
+        return {
+            "success": True,
+            "filename": file.filename,
+            "extracted_lines_count": len(extracted_lines),
+            "sample_lines": extracted_lines[:10],
+            "parsed_fields": parsed_fields,
+            "profile": profile.model_dump(),
+            "completion_percentage": completion_pct,
+            "missing_fields": missing,
+            "errors": errors,
+            "assistant_message": assistant_msg
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"OCR extraction failed: {str(exc)}")
+
+
+@app.post("/api/chat")
+def handle_chat_message(request: ChatRequest):
+    """
+    Conversational gap-filling endpoint.
+    Extracts entities from user text/speech transcript and merges into profile.
+    """
+    text = request.message.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    # 1. Extract entities using Groq or rule-based fallback
+    extracted_entities = extract_entities_from_message(text)
+
+    # 2. Update profile leniently
+    profile, errors = profile_manager.update_with_raw_dict(extracted_entities)
+    completion_pct = profile.completion_percentage()
+    missing = profile.missing_fields()
+
+    # 3. Generate conversational reply
+    reply = generate_assistant_response(extracted_entities, missing, completion_pct)
+
+    return {
+        "reply": reply,
+        "extracted_entities": extracted_entities,
+        "profile": profile.model_dump(),
+        "completion_percentage": completion_pct,
+        "missing_fields": missing,
+        "errors": errors
+    }
+
+
+@app.get("/api/export-pdf")
+def export_application_pdf():
+    """
+    Generate and stream the official ReportLab PDF dossier.
+    """
+    profile = profile_manager.get_profile()
+    pdf_bytes = generate_application_pdf(profile)
+
+    candidate_name = profile.personal.full_name or "Applicant"
+    safe_name = candidate_name.replace(" ", "_")
+    filename = f"FormSaathi_{safe_name}_Dossier.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
+    )
+
+
+@app.post("/api/reset")
+def reset_profile():
+    """Reset the current profile to empty state."""
+    profile = profile_manager.reset_profile()
+    return {
+        "status": "success",
+        "message": "Applicant profile has been reset.",
+        "profile": profile.model_dump(),
+        "completion_percentage": 0,
+        "missing_fields": profile.missing_fields()
+    }
+
+
+# ---------------------------------------------------------------------------
+# Static Frontend & Presentation Routes
+# ---------------------------------------------------------------------------
+
+backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+frontend_dir = os.path.join(backend_dir, "frontend")
+
+def _find_workspace_root():
+    cur = os.path.abspath(__file__)
+    for _ in range(6):
+        cur = os.path.dirname(cur)
+        if os.path.exists(os.path.join(cur, "FormSaathi_Presentation.html")):
+            return cur
+    return os.path.abspath(".")
+
+workspace_root = _find_workspace_root()
+
+if os.path.exists(frontend_dir):
+    app.mount("/app", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+
+@app.get("/")
+def serve_index():
+    """Serve the full-stack web application frontend."""
+    index_file = os.path.join(frontend_dir, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    return {"message": "FormSaathi API is active. Visit /docs for OpenAPI specs."}
+
+@app.get("/hub")
+def serve_hub():
+    """Serve the multi-asset project hub."""
+    hub_file = os.path.join(workspace_root, "index.html")
+    if os.path.exists(hub_file):
+        return FileResponse(hub_file)
+    return FileResponse(os.path.join(frontend_dir, "index.html"))
+
+@app.get("/FormSaathi_Presentation.html")
+def serve_presentation():
+    return FileResponse(os.path.join(workspace_root, "FormSaathi_Presentation.html"))
+
+@app.get("/FormSaathi_Presentation.pptx")
+def serve_pptx():
+    return FileResponse(
+        os.path.join(workspace_root, "FormSaathi_Presentation.pptx"),
+        filename="FormSaathi_Presentation.pptx",
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    )
+
+@app.get("/FormSaathi_Presentation_Guide.md")
+def serve_guide():
+    return FileResponse(os.path.join(workspace_root, "FormSaathi_Presentation_Guide.md"))
+
+@app.get("/demo_app.html")
+def serve_demo_app():
+    return FileResponse(os.path.join(workspace_root, "demo_app.html"))
+
+@app.get("/class10_marksheet.jpg")
+def serve_sample_marksheet():
+    return FileResponse(os.path.join(workspace_root, "class10_marksheet.jpg"))

@@ -1,0 +1,46 @@
+"""
+Profile State Management Service for FormSaathi.
+Provides thread-safe state store for active applicant profiles.
+"""
+
+from typing import Any, Dict, List, Tuple
+from app.models import ApplicantProfile, build_profile_leniently, merge_profiles
+
+class ProfileManager:
+    def __init__(self):
+        self._profile: ApplicantProfile = ApplicantProfile()
+        self._last_errors: Dict[str, str] = {}
+
+    def get_profile(self) -> ApplicantProfile:
+        return self._profile
+
+    def update_with_raw_dict(self, raw_data: Dict[str, Any]) -> Tuple[ApplicantProfile, Dict[str, str]]:
+        """
+        Build a profile leniently from untrusted dictionary and merge it.
+        """
+        new_profile, errors = build_profile_leniently(raw_data)
+        self._profile = merge_profiles(self._profile, new_profile)
+        self._last_errors = errors
+        return self._profile, errors
+
+    def update_with_profile(self, new_profile: ApplicantProfile) -> ApplicantProfile:
+        self._profile = merge_profiles(self._profile, new_profile)
+        return self._profile
+
+    def reset_profile(self) -> ApplicantProfile:
+        self._profile = ApplicantProfile()
+        self._last_errors = {}
+        return self._profile
+
+    def get_last_errors(self) -> Dict[str, str]:
+        return self._last_errors
+
+    def get_missing_fields(self) -> List[str]:
+        return self._profile.missing_fields()
+
+    def get_completion_percentage(self) -> int:
+        return self._profile.completion_percentage()
+
+
+# Global singleton instance
+profile_manager = ProfileManager()

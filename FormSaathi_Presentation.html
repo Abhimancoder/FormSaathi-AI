@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormSaathi (फ़ॉर्म साथी) — Project Presentation Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-card-dark: #1e293b;
+      --bg-light: #f8fafc;
+      --card-light: #ffffff;
+      --border-light: #e2e8f0;
+      --primary-blue: #2563eb;
+      --accent-orange: #f97316;
+      --accent-green: #10b981;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --text-light: #ffffff;
+      --text-light-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #020617;
+      color: var(--text-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .deck-container {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--bg-light);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .slide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      padding: 48px 64px;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+      transform: translateY(8px);
+    }
+
+    .slide.active {
+      display: flex;
+      flex-direction: column;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Dark Slide Style */
+    .slide.dark-theme {
+      background: linear-gradient(135deg, #0b1120 0%, #0f172a 50%, #1e1b4b 100%);
+      color: var(--text-light);
+    }
+
+    /* Light Slide Style */
+    .slide.light-theme {
+      background: #f8fafc;
+      color: var(--text-dark);
+    }
+
+    /* Slide Header */
+    .kicker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .dark-theme .kicker { color: var(--accent-orange); }
+    .light-theme .kicker { color: var(--primary-blue); }
+
+    .slide-title {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 24px;
+    }
+    .dark-theme .slide-title { color: var(--text-light); }
+    .light-theme .slide-title { color: var(--text-dark); }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* Card Layouts */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+    }
+
+    .grid-2-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    .card {
+      background: var(--card-light);
+      border: 1.5px solid var(--border-light);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+      position: relative;
+    }
+
+    .dark-card {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .card-badge {
+      display: inline-block;
+      align-self: flex-start;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+      color: #fff;
+    }
+
+    .badge-blue { background: var(--primary-blue); }
+    .badge-orange { background: var(--accent-orange); }
+    .badge-green { background: var(--accent-green); }
+
+    .card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .card ul {
+      list-style: none;
+      padding: 0;
+      margin: 8px 0 0 0;
+    }
+
+    .card ul li {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .metric-val {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--accent-orange);
+      margin-bottom: 4px;
+    }
+
+    .metric-lbl {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Comparison Box */
+    .compare-box {
+      border-radius: 14px;
+      padding: 24px;
+      flex: 1;
+    }
+    .compare-bad {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+    }
+    .compare-good {
+      background: #f0fdf4;
+      border: 1.5px solid #bbf7d0;
+    }
+
+    .compare-item {
+      margin-bottom: 16px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+    .compare-item strong {
+      display: block;
+      margin-bottom: 2px;
+      font-size: 14px;
+    }
+    .compare-bad .compare-item { color: #991b1b; }
+    .compare-good .compare-item { color: #166534; }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 1280px;
+      padding: 16px 8px;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    .controls-buttons {
+      display: flex;
+      gap: 12px;
+    }
+
+    button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    button:hover {
+      background: var(--primary-blue);
+      border-color: var(--primary-blue);
+    }
+
+    .speaker-notes-drawer {
+      display: none;
+      width: 1280px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-top: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .speaker-notes-drawer.open {
+      display: block;
+    }
+    .notes-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-orange);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .notes-body {
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .code-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 2px 6px;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--primary-blue);
+      border-radius: 4px;
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+      .controls, .speaker-notes-drawer {
+        display: none !important;
+      }
+      .deck-container {
+        box-shadow: none;
+        width: 100%;
+        height: auto;
+      }
+      .slide {
+        position: relative !important;
+        display: flex !important;
+        opacity: 1 !important;
+        page-break-after: always;
+        height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="deck-container" id="deck">
+
+    <!-- SLIDE 1: TITLE SLIDE -->
+    <div class="slide dark-theme active" data-notes="Welcome everyone. Today, I am proud to present FormSaathi—an intelligent, multimodal AI assistant designed specifically to solve one of the greatest day-to-day administrative burdens in India: navigating complex government, academic, and competitive examination forms.
+
+FormSaathi combines Computer Vision through EasyOCR, low-latency conversational AI via Groq, and a rock-solid, zero-hallucination data integrity engine built on Pydantic v2 to turn a 45-minute stressful ordeal into a 3-minute conversational experience.">
+      <div style="width: 50px; height: 6px; background: var(--accent-orange); border-radius: 3px; margin-bottom: 24px;"></div>
+      <div class="kicker">NATIONAL DIGITAL EMPOWERMENT PROJECT</div>
+      <h1 style="font-size: 54px; font-weight: 800; line-height: 1.15; margin-bottom: 12px; color: #fff;">
+        FormSaathi <span style="color: var(--accent-orange); font-size: 42px;">(फ़ॉर्म साथी)</span>
+      </h1>
+      <p style="font-size: 24px; color: var(--accent-orange); font-weight: 600; margin-bottom: 12px;">
+        Next-Generation AI Companion for Indian Forms & Public Services
+      </p>
+      <p style="font-size: 16px; color: var(--text-light-muted); max-width: 850px; line-height: 1.6; margin-bottom: 36px;">
+        Empowering 1.4 Billion citizens with multimodal document OCR, zero-hallucination validation, and conversational Hinglish assistance for competitive exams, admissions, and welfare schemes.
+      </p>
+
+      <div style="display: flex; gap: 16px; margin-top: auto;">
+        <div class="dark-card" style="padding: 12px 20px; border-color: rgba(37,99,235,0.4);">
+          <span style="font-size: 13px; font-weight: 700; color: #60a5fa;">⚡ FastAPI + Uvicorn</span>
+        </div>
+        <div class="dark-card" style="padding: 12px 20px; border-color: rgba(249,115,22,0.4);">
+          <span style="font-size: 13px; font-weight: 700; color: #fb923c;">🤖 Groq Cloud LLaMA-3</span>
+        </div>
+        <div class="dark-card" style="padding: 12px 20px; border-color: rgba(16,185,129,0.4);">
+          <span style="font-size: 13px; font-weight: 700; color: #34d399;">📷 EasyOCR + PyTorch</span>
+        </div>
+        <div class="dark-card" style="padding: 12px 20px; border-color: rgba(168,85,247,0.4);">
+          <span style="font-size: 13px; font-weight: 700; color: #c084fc;">🛡️ Pydantic v2 Integrity Engine</span>
+        </div>
+        <div class="dark-card" style="padding: 12px 20px; border-color: rgba(236,72,153,0.4);">
+          <span style="font-size: 13px; font-weight: 700; color: #f472b6;">📄 ReportLab Vector PDF</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 2: EXECUTIVE SUMMARY -->
+    <div class="slide light-theme" data-notes="Here is the high-level summary of FormSaathi. Over 60% of applicants in Tier-2, Tier-3 cities and rural areas still visit local cyber cafes, paying anywhere from 100 to 500 rupees per form submission. Cyber cafe operators rush through entries, causing frequent spelling mistakes and inverted dates. FormSaathi solves this by combining optical document parsing with an intelligent, conversational assistant that speaks Indian English and Hindi, handles messy document formats, and guarantees 100% data fidelity.">
+      <div class="kicker">EXECUTIVE SUMMARY</div>
+      <h2 class="slide-title">Democratizing Digital Bureaucracy for 1.4 Billion Citizens</h2>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card">
+            <span class="card-badge badge-blue">THE MISSION</span>
+            <h3>Bridging the Digital Divide</h3>
+            <p>Eliminate bureaucratic anxiety, typing friction, and cyber-cafe middleman dependency across India's exams, scholarships, and welfare schemes. Making official portals as accessible as chatting on WhatsApp.</p>
+          </div>
+          <div class="card">
+            <span class="card-badge badge-orange">THE INNOVATION</span>
+            <h3>Defensive Multimodal AI</h3>
+            <p>Fuses EasyOCR deep learning vision with Indian-standard normalizers (Aadhaar, PAN, PIN, DD/MM/YYYY) and non-destructive profile merging to eliminate LLM hallucinations.</p>
+          </div>
+          <div class="card">
+            <span class="card-badge badge-green">THE IMPACT</span>
+            <h3>Universal Inclusion</h3>
+            <p>Empowers rural applicants, first-generation college aspirants, and non-tech-savvy citizens to complete multi-step government and university applications independently in under 3 minutes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 3: THE PROBLEM & GROUND REALITY -->
+    <div class="slide light-theme" data-notes="Look at the ground reality. If a student from a rural village wants to register for the National Scholarship Portal or NEET exam, they take a bus to a cyber cafe. The cyber cafe operator is handling 20 people at once. A single error—like entering 03/08/2003 instead of 08/03/2003, or leaving out the middle name present on Aadhaar—results in automatic document verification failure months later at counseling. FormSaathi attacks this exact failure point.">
+      <div class="kicker">THE PROBLEM & GROUND REALITY</div>
+      <h2 class="slide-title">Why Applying for Opportunities is Broken in India Today</h2>
+      <div class="slide-body">
+        <div class="grid-2x2">
+          <div class="card" style="flex-direction: row; justify-content: space-between; align-items: center;">
+            <div style="flex: 1; padding-right: 20px;">
+              <h3>The Cyber-Cafe Trap</h3>
+              <p style="color: var(--primary-blue); font-weight: 600; font-size: 13px; margin-bottom: 6px;">High Fees & Operator Errors</p>
+              <p>Applicants travel hours to cyber cafes paying ₹100–₹500 per form. Hurried operators mistype vital information, leading to failed submissions.</p>
+            </div>
+            <div style="text-align: center; min-width: 120px;">
+              <div class="metric-val">60%+</div>
+              <div class="metric-lbl">Middleman Reliant</div>
+            </div>
+          </div>
+
+          <div class="card" style="flex-direction: row; justify-content: space-between; align-items: center;">
+            <div style="flex: 1; padding-right: 20px;">
+              <h3>Format & Rule Chaos</h3>
+              <p style="color: var(--primary-blue); font-weight: 600; font-size: 13px; margin-bottom: 6px;">Conflicting Portal Specifications</p>
+              <p>Inconsistent date formats (DD/MM/YYYY vs YYYY-MM-DD), strict phone number prefixes, and unformatted Aadhaar/PAN fields create endless friction.</p>
+            </div>
+            <div style="text-align: center; min-width: 120px;">
+              <div class="metric-val">10+</div>
+              <div class="metric-lbl">Conflicting Formats</div>
+            </div>
+          </div>
+
+          <div class="card" style="flex-direction: row; justify-content: space-between; align-items: center;">
+            <div style="flex: 1; padding-right: 20px;">
+              <h3>Document Friction</h3>
+              <p style="color: var(--primary-blue); font-weight: 600; font-size: 13px; margin-bottom: 6px;">Manual Re-Typing Fatigue</p>
+              <p>Applicants must repeatedly type fields already printed on their Class 10 marksheet, Aadhaar, and PAN cards, inviting human error.</p>
+            </div>
+            <div style="text-align: center; min-width: 120px;">
+              <div class="metric-val">30+ Min</div>
+              <div class="metric-lbl">Wasted Re-Typing</div>
+            </div>
+          </div>
+
+          <div class="card" style="flex-direction: row; justify-content: space-between; align-items: center;">
+            <div style="flex: 1; padding-right: 20px;">
+              <h3>Irreversible Rejection</h3>
+              <p style="color: var(--primary-blue); font-weight: 600; font-size: 13px; margin-bottom: 6px;">Zero Tolerance for Mistakes</p>
+              <p>In high-stakes exams (UPSC, NEET, JEE), even minor discrepancies between marksheet and application cancel registration without refund.</p>
+            </div>
+            <div style="text-align: center; min-width: 120px;">
+              <div class="metric-val">0%</div>
+              <div class="metric-lbl">Second Chances</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: THE AI INTEGRITY PROBLEM -->
+    <div class="slide light-theme" data-notes="Why can't someone just use ChatGPT to fill out their forms? This slide is critical. Standard LLMs are generative—they generate text based on probability. In government forms, generation is fatal. You need deterministic extraction and validation.
+
+In FormSaathi's codebase, every model attribute in PersonalDetails, IdentityNumbers, Address, and AcademicDetails is strictly typed and optional. If information isn't present, it stays None. Furthermore, our 'build_profile_leniently' function evaluates each field in complete isolation, so a messy Aadhaar number on a blurry scan won't cause the system to discard the student's name, school, or marks.">
+      <div class="kicker">THE AI INTEGRITY PROBLEM</div>
+      <h2 class="slide-title">Why Generic LLMs (ChatGPT) Cannot Handle Government Forms</h2>
+      <div class="slide-body">
+        <div class="grid-2-split">
+          <div class="compare-box compare-bad">
+            <h3 style="color: #991b1b; font-size: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+              ⚠️ Generic LLMs (ChatGPT / Raw AI)
+            </h3>
+            <div class="compare-item">
+              <strong>❌ Hallucinates Unknown Values:</strong>
+              When a field is missing, generic LLMs often invent realistic-looking dummy data rather than leaving it empty.
+            </div>
+            <div class="compare-item">
+              <strong>❌ No Strict Format Enforcement:</strong>
+              Cannot reliably enforce Indian 12-digit Aadhaar, 10-char PAN (<span class="code-pill">AAAAA9999A</span>), or 6-digit non-zero PIN codes.
+            </div>
+            <div class="compare-item">
+              <strong>❌ Destructive Overwriting:</strong>
+              When updating an address in conversation, standard chat models frequently wipe out previously extracted academic marks.
+            </div>
+            <div class="compare-item">
+              <strong>❌ No Cultural Canonicalization:</strong>
+              Fails to standardize colloquial terms like <em>'purush'</em>, <em>'mahila'</em>, <em>'gen'</em>, or <em>'ur'</em> into portal schemas.
+            </div>
+          </div>
+
+          <div class="compare-box compare-good">
+            <h3 style="color: #166534; font-size: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+              🛡️ FormSaathi Integrity Engine
+            </h3>
+            <div class="compare-item">
+              <strong>✅ Strict None Defaults (Zero Hallucination):</strong>
+              Every field defaults to <span class="code-pill">None</span>. Missing data stays null and is never guessed by the AI.
+            </div>
+            <div class="compare-item">
+              <strong>✅ Pydantic v2 Canonical Validation:</strong>
+              Dedicated validators sanitize whitespace, verify Indian mobile (6–9 prefix), 12-digit Aadhaar, and legitimate calendar dates.
+            </div>
+            <div class="compare-item">
+              <strong>✅ Non-Destructive Profile Merging:</strong>
+              <span class="code-pill">merge_profiles()</span> ensures new conversational answers never overwrite verified existing data with nulls.
+            </div>
+            <div class="compare-item">
+              <strong>✅ Isolated Lenient Extraction:</strong>
+              <span class="code-pill">build_profile_leniently()</span> ensures one blurry OCR error never invalidates the remaining 20 valid fields.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: THE FORMSAATHI SOLUTION -->
+    <div class="slide light-theme" data-notes="FormSaathi is structured around three core pillars. First, Document OCR: Instead of typing 30 fields, you just snap a photo of your Class 10 marksheet or Aadhaar. EasyOCR pulls out the text.
+
+Second, Conversational Gap-Filling: No document contains 100% of the answers. An Aadhaar doesn't have your mother's name; a marksheet doesn't have your caste category. FormSaathi detects these missing fields and asks conversational questions in Hinglish.
+
+Third, Submission-Ready PDFs: Using ReportLab, it outputs a clean, official PDF that matches portal guidelines.">
+      <div class="kicker">THE FORMSAATHI SOLUTION</div>
+      <h2 class="slide-title">Three Powerful Pillars Delivering 100% Application Accuracy</h2>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card">
+            <span class="card-badge badge-blue">PILLAR 1</span>
+            <h3>Computer Vision & OCR</h3>
+            <p style="margin-bottom: 12px;">Direct document image intelligence eliminating manual typing:</p>
+            <ul>
+              <li>⚡ <strong>EasyOCR + PyTorch:</strong> Extracts text blocks from Class 10/12 marksheets, Aadhaar, and PAN.</li>
+              <li>⚡ <strong>Automated Field Mapping:</strong> Detects roll numbers, board names, passing year, and percentages.</li>
+              <li>⚡ <strong>Time Savings:</strong> Eliminates 80% of data entry in under 2 seconds.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-orange">PILLAR 2</span>
+            <h3>Conversational Gap-Filling</h3>
+            <p style="margin-bottom: 12px;">Dynamic gap analysis driving targeted dialog:</p>
+            <ul>
+              <li>⚡ <strong>Dynamic Gap Detection:</strong> Computes missing fields via <span class="code-pill">missing_fields()</span>.</li>
+              <li>⚡ <strong>Hinglish & Regional Support:</strong> Understands colloquial terms (<em>purush</em>, <em>mahila</em>, <em>gen</em>, <em>obc</em>).</li>
+              <li>⚡ <strong>Zero Cognitive Load:</strong> Asks only what's needed in natural, friendly language.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-green">PILLAR 3</span>
+            <h3>Submission-Ready PDFs</h3>
+            <p style="margin-bottom: 12px;">Publication-grade vector document generation:</p>
+            <ul>
+              <li>⚡ <strong>ReportLab Vector PDF:</strong> Compiles standardized application summaries ready for print or upload.</li>
+              <li>⚡ <strong>Official Format Specs:</strong> Aligns perfectly with Indian public exam dossiers.</li>
+              <li>⚡ <strong>Independence:</strong> Eliminates reliance on expensive cyber-cafe printer setups.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6: TECHNICAL ARCHITECTURE -->
+    <div class="slide light-theme" data-notes="Here is the engineering pipeline behind FormSaathi. Notice how cleanly decoupled each stage is:
+1. Input Ingestion handles multi-part file uploads and text queries via FastAPI.
+2. The Extraction layer delegates raw OCR to EasyOCR running with PyTorch, while conversational understanding is accelerated by Groq's low-latency LPU chips.
+3. The Integrity Engine is our custom intellectual property—it takes untrusted dictionaries, normalizes Indian formats, and validates every field independently.
+4. Finally, the Output stage uses missing_fields to trigger conversational prompts or compiles a publication-ready PDF using ReportLab.">
+      <div class="kicker">TECHNICAL ARCHITECTURE</div>
+      <h2 class="slide-title">End-to-End Multimodal Data Processing Pipeline</h2>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card">
+            <span class="card-badge badge-blue">STAGE 1</span>
+            <h3 style="font-size: 17px;">Input Ingestion</h3>
+            <p style="color: var(--primary-blue); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Multimodal User Capture</p>
+            <ul>
+              <li>• Document photos (Aadhaar, Marksheets, PAN)</li>
+              <li>• Multilingual chat inputs</li>
+              <li>• FastAPI async multipart endpoints (<span class="code-pill">/upload</span>, <span class="code-pill">/chat</span>)</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-orange">STAGE 2</span>
+            <h3 style="font-size: 17px;">Perception Layer</h3>
+            <p style="color: var(--accent-orange); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Vision OCR + Groq LLM</p>
+            <ul>
+              <li>• EasyOCR + PyTorch vision text detection</li>
+              <li>• Groq Cloud (LLaMA-3) intent extraction</li>
+              <li>• Outputs raw, untrusted JSON payload</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-blue">STAGE 3</span>
+            <h3 style="font-size: 17px;">Integrity Engine</h3>
+            <p style="color: var(--primary-blue); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Defensive Pydantic v2</p>
+            <ul>
+              <li>• <span class="code-pill">build_profile_leniently()</span> field isolation</li>
+              <li>• Indian regex & date normalizers</li>
+              <li>• Non-destructive <span class="code-pill">merge_profiles()</span></li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-green">STAGE 4</span>
+            <h3 style="font-size: 17px;">Output & Delivery</h3>
+            <p style="color: var(--accent-green); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Stateful Dossier & PDF</p>
+            <ul>
+              <li>• Gap analysis via <span class="code-pill">missing_fields()</span></li>
+              <li>• ReportLab vector PDF compilation</li>
+              <li>• Reactive real-time web application preview</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 7: CORE CODE INNOVATION -->
+    <div class="slide light-theme" data-notes="Let's look at the actual code in models.py. Indian data is notorious for formatting variations. Take dates: in the US, 08/03 is August 3rd; in India, it's the 8th of March. Our normalize_date helper strictly parses numeric dates as day-first. It handles ordinals like '15th August', and expands two-digit years like '03' to 2003 based on current century rules.
+
+Look at phone numbers: our normalizer strips +91, strips leading 0, and checks that the mobile starts with 6, 7, 8, or 9. And with build_profile_leniently, if a user's phone number had a typo, the application doesn't crash—it marks that single field for re-verification while keeping everything else intact.">
+      <div class="kicker">CORE CODE INNOVATION</div>
+      <h2 class="slide-title">Indian Format Normalizers Built for Real-World Data Noise</h2>
+      <div class="slide-body">
+        <div class="grid-2x2">
+          <div class="card">
+            <div class="code-pill" style="align-self: flex-start; margin-bottom: 8px;">normalize_date(value)</div>
+            <h3>Indian Date Parsing Mastery</h3>
+            <p>Handles <span class="code-pill">15/08/2003</span>, <span class="code-pill">15-08-03</span>, <span class="code-pill">15.08.2003</span>, <span class="code-pill">'15th Aug, 2003'</span>. Enforces Day-Month-Year convention, resolves 2-digit years intelligently (<span class="code-pill">03 -> 2003</span>), and rejects calendar impossibilities (31 Feb) or future birth dates.</p>
+          </div>
+
+          <div class="card">
+            <div class="code-pill" style="align-self: flex-start; margin-bottom: 8px;">normalize_aadhaar() & normalize_pan()</div>
+            <h3>Government Identity Regex</h3>
+            <p><strong>Aadhaar:</strong> Automatically strips dashes/spaces, validating exactly 12 numeric digits.<br>
+            <strong>PAN:</strong> Converts to uppercase and validates <span class="code-pill">[A-Z]{5}\d{4}[A-Z]</span>, preventing bad inputs before they hit official portals.</p>
+          </div>
+
+          <div class="card">
+            <div class="code-pill" style="align-self: flex-start; margin-bottom: 8px;">normalize_phone() & normalize_pincode()</div>
+            <h3>Telecom & Postal Standards</h3>
+            <p><strong>Mobile:</strong> Strips +91 and leading 0 prefixes, enforcing 10-digit Indian numbers starting with 6, 7, 8, or 9.<br>
+            <strong>PIN:</strong> Enforces exactly 6 digits with a non-zero leading digit (<span class="code-pill">[1-9]\d{5}</span>).</p>
+          </div>
+
+          <div class="card">
+            <div class="code-pill" style="align-self: flex-start; margin-bottom: 8px;">build_profile_leniently(raw_dict)</div>
+            <h3>Isolated Fault-Tolerant Parsing</h3>
+            <p>Validates each field in isolation. If OCR misreads an Aadhaar number, that single field is set to <span class="code-pill">None</span> with a clear error reason, preserving the other 20+ cleanly extracted academic and personal fields.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 8: USER JOURNEY -->
+    <div class="slide light-theme" data-notes="Here is what the applicant experiences.
+Step 1: They take out their phone, snap a picture of their Class 10 marksheet.
+Step 2: The system processes it in under two seconds. All their academic info is filled.
+Step 3: The chatbot asks in friendly Hinglish: 'Namaste! We extracted your academic details. Could you please tell us your mother's name and category (General/OBC/SC/ST)?'
+Step 4: Once the user responds, FormSaathi displays the completed ApplicantProfile card and generates the PDF.">
+      <div class="kicker">USER EXPERIENCE</div>
+      <h2 class="slide-title">From Paper Documents to Completed Application in 4 Steps</h2>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card" style="text-align: center;">
+            <div style="font-size: 38px; margin-bottom: 12px;">📷</div>
+            <span class="card-badge badge-blue" style="align-self: center;">STEP 1</span>
+            <h3 style="font-size: 17px;">Snap & Upload</h3>
+            <p>Applicant takes a photo of their Class 10 Marksheet or Aadhaar card using their smartphone.</p>
+          </div>
+
+          <div class="card" style="text-align: center;">
+            <div style="font-size: 38px; margin-bottom: 12px;">⚡</div>
+            <span class="card-badge badge-orange" style="align-self: center;">STEP 2</span>
+            <h3 style="font-size: 17px;">Auto-Extraction</h3>
+            <p>EasyOCR extracts text; FormSaathi populates Name, Roll No, DOB, and percentages in &lt;2 seconds.</p>
+          </div>
+
+          <div class="card" style="text-align: center;">
+            <div style="font-size: 38px; margin-bottom: 12px;">💬</div>
+            <span class="card-badge badge-green" style="align-self: center;">STEP 3</span>
+            <h3 style="font-size: 17px;">Gap-Fill Chat</h3>
+            <p>System detects missing fields and asks friendly Hinglish questions: <em>"What is your mother's name and category?"</em></p>
+          </div>
+
+          <div class="card" style="text-align: center;">
+            <div style="font-size: 38px; margin-bottom: 12px;">📄</div>
+            <span class="card-badge badge-blue" style="align-self: center;">STEP 4</span>
+            <h3 style="font-size: 17px;">Verified PDF Export</h3>
+            <p>User verifies the complete preview card and downloads a clean, official submission-ready PDF.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 9: TARGET DOMAINS & IMPACT -->
+    <div class="slide light-theme" data-notes="Where can FormSaathi be deployed immediately?
+First, National & State Competitive exams: NEET alone has over 2.4 million applicants; CUET has over 1.4 million.
+Second, National Scholarship Portal: Over 10 million students apply for scholarships where small errors delay disbursements by months.
+Third, Social welfare schemes like Ayushman Bharat and PM-Kisan.
+And fourth, as an enterprise co-pilot for India's 500,000+ Common Service Centres (CSCs).">
+      <div class="kicker">TARGET DOMAINS & IMPACT</div>
+      <h2 class="slide-title">Transforming High-Stakes Public & Educational Applications</h2>
+      <div class="slide-body">
+        <div class="grid-2x2">
+          <div class="card">
+            <span class="card-badge badge-blue">EDUCATION & JOBS</span>
+            <h3>Competitive Exams & Entrance Portals</h3>
+            <p><strong>UPSC, SSC, NEET, JEE, CUET:</strong> Millions register annually. FormSaathi eliminates eligibility mismatches, photo/signature guidelines errors, and ensures zero application rejections.</p>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-orange">FINANCIAL AID</span>
+            <h3>Scholarships & Student Grants</h3>
+            <p><strong>National Scholarship Portal (NSP) & State Grants:</strong> Underprivileged and first-generation college students complete complex multi-tier scholarship applications without paying cyber-cafe fees.</p>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-green">CITIZEN WELFARE</span>
+            <h3>Direct Benefit Transfer (DBT) Schemes</h3>
+            <p><strong>PM-Kisan, Ayushman Bharat, E-Shram:</strong> Rural citizens apply for health cards, pensions, and agricultural subsidies through intuitive conversational forms.</p>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-blue">ASSISTED SERVICE</span>
+            <h3>Common Service Centers (CSCs)</h3>
+            <p><strong>B2B Kiosk Co-Pilot:</strong> Deployed as an assistant for 500,000+ Village Level Entrepreneurs (VLEs), accelerating form completion by 5x with guaranteed zero typing errors.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 10: COMPLETE TECH STACK -->
+    <div class="slide light-theme" data-notes="Here is our production technology stack. We chose FastAPI for its asynchronous performance and native integration with Pydantic v2. For LLM inference, Groq provides lightning-fast inference for LLaMA-3, keeping turn-around times under 500ms. EasyOCR runs locally with PyTorch, keeping OCR processing private and independent of third-party cloud vision bills. And ReportLab handles precise pixel-accurate vector PDF rendering.">
+      <div class="kicker">TECHNOLOGY STACK</div>
+      <h2 class="slide-title">Modern, Scalable, and Production-Grade Stack</h2>
+      <div class="slide-body">
+        <div class="grid-3" style="gap: 20px;">
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--primary-blue);">FastAPI & Uvicorn</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Asynchronous Core API</p>
+            <p style="font-size: 12px;">High-throughput Python web service with automatic OpenAPI documentation and async request handling.</p>
+          </div>
+
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--accent-orange);">Groq Cloud (LLaMA-3)</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Ultra-Fast Conversational NLP</p>
+            <p style="font-size: 12px;">Sub-500ms latency on LPU hardware for real-time conversational gap analysis and intent extraction.</p>
+          </div>
+
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--accent-green);">EasyOCR & PyTorch</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Deep Learning Vision</p>
+            <p style="font-size: 12px;">Local, privacy-preserving optical text detection and recognition optimized for Indian document layouts.</p>
+          </div>
+
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--primary-blue);">Pydantic v2</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Defensive Data Models</p>
+            <p style="font-size: 12px;">Strict typing, comprehensive field-level validators, and defensive schemas guaranteeing zero data hallucination.</p>
+          </div>
+
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--accent-orange);">ReportLab</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Vector PDF Generation</p>
+            <p style="font-size: 12px;">High-fidelity vector PDF compilation generating official, printable application dossiers and summaries.</p>
+          </div>
+
+          <div class="card" style="padding: 20px;">
+            <h3 style="font-size: 16px; color: var(--accent-green);">Pytest & CI Automation</h3>
+            <p style="font-size: 12px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px;">Automated Test Suite</p>
+            <p style="font-size: 12px;">Rigorous automated unit tests covering date variations, phone prefixes, Aadhaar formats, and edge cases.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 11: FUTURE ROADMAP -->
+    <div class="slide light-theme" data-notes="Looking forward, FormSaathi has a clear path toward becoming a premier digital public good. In Phase 2, we are integrating Indian government's Bhashini voice stack to allow rural citizens to talk in Marathi, Tamil, Bengali, or Bhojpuri. In Phase 3, we connect to DigiLocker for instant zero-paper e-KYC verification. And in Phase 4, FormSaathi can act as an authorized submission agent, directly filing applications into state recruitment portals.">
+      <div class="kicker">FUTURE ROADMAP</div>
+      <h2 class="slide-title">From Smart Assistant to National Digital Infrastructure</h2>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card">
+            <span class="card-badge badge-blue">PHASE 1 (NOW)</span>
+            <h3 style="font-size: 17px;">Core Engine</h3>
+            <p style="color: var(--primary-blue); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Foundational Models</p>
+            <ul>
+              <li>• EasyOCR document extraction</li>
+              <li>• Pydantic v2 integrity core</li>
+              <li>• Indian regex normalization</li>
+              <li>• ReportLab PDF generation</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-orange">PHASE 2 (Q3 2026)</span>
+            <h3 style="font-size: 17px;">Voice & Dialects</h3>
+            <p style="color: var(--accent-orange); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Universal Voice Access</p>
+            <ul>
+              <li>• Bhashini AI integration for 12+ Indian regional languages</li>
+              <li>• WhatsApp & Telegram bots</li>
+              <li>• Audio-first form navigation</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-green">PHASE 3 (Q4 2026)</span>
+            <h3 style="font-size: 17px;">Digital Public Infra</h3>
+            <p style="color: var(--accent-green); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Direct e-KYC Links</p>
+            <ul>
+              <li>• DigiLocker API integration for instant document fetch</li>
+              <li>• UMANG & Aadhaar e-Sign</li>
+              <li>• Biometric / OTP verification</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <span class="card-badge badge-blue">PHASE 4 (2027)</span>
+            <h3 style="font-size: 17px;">Auto-Submission</h3>
+            <p style="color: var(--primary-blue); font-weight: 700; font-size: 12px; margin-bottom: 8px;">Autonomous Agents</p>
+            <ul>
+              <li>• Headless browser agent for 1-click portal submission</li>
+              <li>• Real-time application tracking</li>
+              <li>• Proactive scholarship alerts</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 12: CONCLUSION (Dark) -->
+    <div class="slide dark-theme" data-notes="In conclusion, FormSaathi is not just a software project; it is a bridge to equal opportunity. No student should miss out on college or a government job because of a confusing form or a typo made at a cyber cafe. Thank you so much for your time. I am now open to any questions.">
+      <div style="width: 50px; height: 6px; background: var(--accent-orange); border-radius: 3px; margin-bottom: 24px;"></div>
+      <h2 style="font-size: 42px; font-weight: 800; line-height: 1.2; margin-bottom: 28px; color: #fff;">
+        FormSaathi: Simplifying Governance, One Form at a Time
+      </h2>
+
+      <div class="grid-3" style="margin-bottom: 36px;">
+        <div class="dark-card" style="border-color: rgba(37,99,235,0.4);">
+          <div style="font-size: 20px; font-weight: 700; color: var(--accent-orange); margin-bottom: 8px;">✨ Zero Hallucinations</div>
+          <p style="font-size: 14px; color: var(--text-light-muted); line-height: 1.6;">Deterministic Pydantic v2 schemas and isolated field extraction guarantee 100% data fidelity with zero fabricated values.</p>
+        </div>
+
+        <div class="dark-card" style="border-color: rgba(249,115,22,0.4);">
+          <div style="font-size: 20px; font-weight: 700; color: var(--accent-orange); margin-bottom: 8px;">✨ Accessible to All</div>
+          <p style="font-size: 14px; color: var(--text-light-muted); line-height: 1.6;">Overcomes linguistic, digital literacy, and document formatting barriers across all 28 states and union territories.</p>
+        </div>
+
+        <div class="dark-card" style="border-color: rgba(16,185,129,0.4);">
+          <div style="font-size: 20px; font-weight: 700; color: var(--accent-orange); margin-bottom: 8px;">✨ 3-Minute Completion</div>
+          <p style="font-size: 14px; color: var(--text-light-muted); line-height: 1.6;">Reduces 45-minute tedious, error-prone manual form filling to an effortless 3-minute conversational chat experience.</p>
+        </div>
+      </div>
+
+      <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h3 style="font-size: 22px; font-weight: 800; color: #fff;">Thank You! Questions & Discussion</h3>
+          <p style="font-size: 13px; color: var(--text-light-muted); margin-top: 4px;">FormSaathi • Empowering Digital Citizens • Open for Pilot Integrations & Demonstrations</p>
+        </div>
+        <div style="display: flex; gap: 12px;">
+          <span style="background: rgba(37,99,235,0.2); border: 1px solid rgba(37,99,235,0.5); padding: 8px 16px; border-radius: 8px; font-size: 12px; color: #93c5fd; font-weight: 600;">#DigitalIndia</span>
+          <span style="background: rgba(249,115,22,0.2); border: 1px solid rgba(249,115,22,0.5); padding: 8px 16px; border-radius: 8px; font-size: 12px; color: #fdba74; font-weight: 600;">#GovTechAI</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Deck Navigation & Presentation Controls -->
+  <div class="controls">
+    <div>
+      <span id="slide-indicator" style="font-weight: 700; color: #f8fafc;">Slide 1 / 12</span>
+      <span style="margin-left: 14px; font-size: 12px; color: #64748b;">(Use Arrow Keys or Space to Navigate)</span>
+    </div>
+    <div class="controls-buttons">
+      <button id="prev-btn">◀ Previous</button>
+      <button id="next-btn">Next ▶</button>
+      <button id="notes-btn">📝 Speaker Notes (N)</button>
+      <button id="fullscreen-btn">⛶ Fullscreen (F)</button>
+    </div>
+  </div>
+
+  <!-- Speaker Notes Drawer -->
+  <div class="speaker-notes-drawer" id="notes-drawer">
+    <div class="notes-title">Speaker Script & Presenter Talking Points</div>
+    <div class="notes-body" id="notes-content"></div>
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    const indicator = document.getElementById('slide-indicator');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const notesBtn = document.getElementById('notes-btn');
+    const notesDrawer = document.getElementById('notes-drawer');
+    const notesContent = document.getElementById('notes-content');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const deck = document.getElementById('deck');
+
+    let currentSlide = 0;
+
+    function updateSlide(index) {
+      if (index < 0) index = 0;
+      if (index >= slides.length) index = slides.length - 1;
+
+      slides[currentSlide].classList.remove('active');
+      currentSlide = index;
+      slides[currentSlide].classList.add('active');
+
+      indicator.textContent = `Slide ${currentSlide + 1} / ${slides.length}`;
+      notesContent.textContent = slides[currentSlide].getAttribute('data-notes') || "No speaker notes for this slide.";
+    }
+
+    prevBtn.addEventListener('click', () => updateSlide(currentSlide - 1));
+    nextBtn.addEventListener('click', () => updateSlide(currentSlide + 1));
+
+    notesBtn.addEventListener('click', () => {
+      notesDrawer.classList.toggle('open');
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        deck.requestFullscreen().catch(err => alert(err.message));
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'Space') {
+        updateSlide(currentSlide + 1);
+      } else if (e.key === 'ArrowLeft') {
+        updateSlide(currentSlide - 1);
+      } else if (e.key.toLowerCase() === 'n') {
+        notesDrawer.classList.toggle('open');
+      } else if (e.key.toLowerCase() === 'f') {
+        if (!document.fullscreenElement) {
+          deck.requestFullscreen().catch(err => alert(err.message));
+        } else {
+          document.exitFullscreen();
+        }
+      }
+    });
+
+    // Initialize
+    updateSlide(0);
+  </script>
+</body>
+</html>

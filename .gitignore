@@ -1,0 +1,43 @@
+# Python virtual environments
+.venv/
+.venv-local/
+venv/
+env/
+ENV/
+
+# PyTorch / EasyOCR Large Model Weights (>100MB)
+*.pth
+*.pt
+*.bin
+*.onnx
+easyocr_models/
+**/easyocr_models/
+
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment secrets
+.env
+.env.local
+
+# Operating System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files & logs
+tmp/
+temp/
+*.log

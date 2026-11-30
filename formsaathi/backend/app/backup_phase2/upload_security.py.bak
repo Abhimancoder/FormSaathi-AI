@@ -1,0 +1,117 @@
+"""
+Secure File Upload and Content Verification Service for FormSaathi.
+Enforces size limits, magic byte validation, Pillow format verification,
+and safe temporary file lifecycle management.
+"""
+
+import io
+from typing import Set
+
+from fastapi import HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
+
+# Maximum upload size: 10 Megabytes (10 * 1024 * 1024 bytes)
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10,485,760 bytes
+
+# Allowed image formats and their magic byte signatures
+JPEG_MAGIC = b"\xff\xd8\xff"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+PDF_MAGIC = b"%PDF"
+
+ALLOWED_EXTENSIONS: Set[str] = {".jpg", ".jpeg", ".png"}
+
+
+async def validate_and_read_upload(file: UploadFile) -> bytes:
+    """
+    Safely read and validate an uploaded file.
+    Enforces:
+      1. Maximum 10MB size limit (prevents memory DoS)
+      2. Non-empty content
+      3. Magic byte signature verification
+      4. Pillow structural verification (catches corrupted/truncated payloads)
+      5. Clear rejection of unsupported formats (e.g. PDFs)
+    """
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Upload rejected: No filename provided.")
+
+    filename_lower = file.filename.lower()
+
+    # Early rejection of PDF files with helpful messaging
+    if filename_lower.endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="PDF format is not supported yet. Please upload a clear JPEG or PNG image scan of your document."
+        )
+
+    # Extension check
+    has_valid_ext = any(filename_lower.endswith(ext) for ext in ALLOWED_EXTENSIONS)
+    if not has_valid_ext:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file extension. Only .jpg, .jpeg, and .png images are permitted."
+        )
+
+    # Stream read with size ceiling to prevent unbounded memory allocation
+    chunk_size = 64 * 1024  # 64 KB
+    total_size = 0
+    buffer = io.BytesIO()
+
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File size exceeds the maximum allowed limit of 10 MB (received > {MAX_FILE_SIZE // (1024 * 1024)} MB)."
+            )
+        buffer.write(chunk)
+
+    contents = buffer.getvalue()
+
+    if not contents or len(contents) == 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty (0 bytes).")
+
+    # Magic byte inspection (independent of client-reported MIME type)
+    if contents.startswith(PDF_MAGIC):
+        raise HTTPException(
+            status_code=400,
+            detail="PDF format is not supported yet. Please upload a clear JPEG or PNG image scan of your document."
+        )
+
+    is_jpeg = contents.startswith(JPEG_MAGIC)
+    is_png = contents.startswith(PNG_MAGIC)
+
+    if not (is_jpeg or is_png):
+        raise HTTPException(
+            status_code=400,
+            detail="File signature mismatch. The file content does not match authentic JPEG or PNG image signatures."
+        )
+
+    # Pillow Image integrity verification
+    try:
+        img_stream = io.BytesIO(contents)
+        with Image.open(img_stream) as img:
+            format_upper = (img.format or "").upper()
+            if format_upper not in ("JPEG", "PNG"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unsupported image encoding: {format_upper}. Only JPEG and PNG are supported."
+                )
+            # Verify file integrity (checks for truncation, syntax corruption)
+            img.verify()
+    except UnidentifiedImageError:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot parse image: The uploaded file is corrupted or not a valid image."
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Malformed or corrupted image file. Verification failed: {str(exc)}"
+        )
+
+    return contents

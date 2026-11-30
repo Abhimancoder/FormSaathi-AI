@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormSaathi (फ़ॉर्म साथी) — AI Form Companion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-card: #1e293b;
+      --primary-blue: #2563eb;
+      --accent-orange: #f97316;
+      --accent-green: #10b981;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --panel-bg: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f8fafc;
+      color: var(--text-dark);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navbar */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--accent-orange), #ea580c);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(249, 115, 22, 0.3);
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .brand span {
+      color: var(--accent-orange);
+      font-size: 15px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.2); }
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: var(--primary-blue); color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+
+    .btn-orange { background: var(--accent-orange); color: #fff; }
+    .btn-orange:hover { background: #ea580c; }
+
+    .btn-outline {
+      background: transparent;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+    /* Main Grid */
+    main {
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 20px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 430px 1fr 400px;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: calc(100vh - 110px);
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #fafafa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 18px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Left Panel: OCR */
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 24px 16px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: all 0.2s;
+    }
+    .dropzone:hover {
+      border-color: var(--primary-blue);
+      background: #eff6ff;
+    }
+
+    .preview-img-container {
+      margin-bottom: 14px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      max-height: 180px;
+      display: none;
+      position: relative;
+    }
+
+    .preview-img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .sample-btn {
+      width: 100%;
+      padding: 10px 14px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      transition: all 0.2s;
+    }
+    .sample-btn:hover { background: #e2e8f0; border-color: #cbd5e1; }
+
+    .log-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid #334155;
+      white-space: pre-wrap;
+    }
+
+    /* Middle Panel: Chat */
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 10px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .msg-bot {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      color: #1e293b;
+    }
+
+    .msg-user {
+      background: var(--primary-blue);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      background: #fafafa;
+      border-top: 1px solid var(--border);
+    }
+
+    .chip {
+      padding: 4px 10px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--primary-blue);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover {
+      background: var(--primary-blue);
+      color: #fff;
+      border-color: var(--primary-blue);
+    }
+
+    .chat-input-bar {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      background: #ffffff;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .chat-input:focus { border-color: var(--primary-blue); }
+
+    /* Right Panel: Dossier */
+    .progress-bar-container {
+      background: #e2e8f0;
+      border-radius: 10px;
+      height: 8px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-orange), var(--accent-green));
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin: 14px 0 6px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+
+    .field-label { color: var(--text-muted); }
+    .field-val { font-weight: 600; color: #0f172a; text-align: right; }
+    .field-null { color: #94a3b8; font-style: italic; font-weight: normal; }
+    .field-verified { color: var(--accent-green); font-weight: 700; }
+
+    .badge-status {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-incomplete { background: #fef3c7; color: #b45309; }
+    .badge-ready { background: #dcfce7; color: #15803d; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navbar -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">FS</div>
+      <div>
+        <h1>FormSaathi <span>(फ़ॉर्म साथी)</span></h1>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="status-pill" id="session-badge" style="background: rgba(37, 99, 235, 0.15); color: #60a5fa; border-color: rgba(37, 99, 235, 0.4); display: none;">
+        <span>🔒 Session: <span id="session-id-display">Initializing...</span></span>
+      </div>
+      <div class="status-pill">
+        <div class="status-dot"></div>
+        <span id="backend-status">Backend Active</span>
+      </div>
+      <button class="btn btn-outline" id="reset-btn">🔄 Reset</button>
+      <a href="/api/export-pdf" class="btn btn-orange" id="pdf-header-btn">📄 Download PDF</a>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Layout -->
+  <main>
+    <!-- Left Column: Document OCR -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📄 Document OCR Scanner</div>
+        <span style="font-size: 11px; font-weight: 700; color: var(--primary-blue);">EasyOCR Engine</span>
+      </div>
+      <div class="panel-body">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept="image/jpeg,image/png" style="display: none;">
+          <div style="font-size: 32px; margin-bottom: 6px;">📷</div>
+          <div style="font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 4px;">Click or Drag Document Here</div>
+          <div style="font-size: 12px; color: var(--text-muted);">Class 10 Marksheet, Aadhaar, or PAN Card</div>
+        </div>
+
+        <div class="preview-img-container" id="preview-container">
+          <img class="preview-img" id="preview-img" alt="Uploaded Document Preview">
+        </div>
+
+        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 8px; text-transform: uppercase;">
+          Quick Test Scenarios:
+        </div>
+
+        <button class="sample-btn" id="sample-marksheet-btn">
+          <span>📑 Scan Workspace Class 10 Marksheet</span>
+          <span style="color: var(--primary-blue); font-size: 12px;">Run OCR ➔</span>
+        </button>
+
+        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-transform: uppercase;">
+          OCR Extraction Log:
+        </div>
+        <div class="log-box" id="ocr-log">Ready. Awaiting document upload or scan...</div>
+      </div>
+    </div>
+
+    <!-- Center Column: Conversational Agent -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">💬 Saathi Conversational Agent</div>
+        <span style="font-size: 11px; font-weight: 700; color: var(--accent-orange);">Groq LLaMA-3 / Rule Engine</span>
+      </div>
+      <div class="panel-body" style="display: flex; flex-direction: column;">
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg msg-bot">
+            <strong>Saathi:</strong> Namaste! 🙏 I am your FormSaathi application assistant. You can upload your Class 10 marksheet or Aadhaar on the left, or tell me your details in Hindi, English, or Hinglish!
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-chips">
+        <span style="font-size: 11px; font-weight: 700; color: #94a3b8; align-self: center;">Try typing:</span>
+        <div class="chip" data-text="Mother: Sunita Devi, Category: OBC">Mother: Sunita Devi, Category: OBC</div>
+        <div class="chip" data-text="DOB: 15/08/2004, Gender: Male">DOB: 15/08/2004, Gender: Male</div>
+        <div class="chip" data-text="Phone: 9876543210, PIN: 302001">Phone: 9876543210, PIN: 302001</div>
+        <div class="chip" data-text="Aadhaar: 5412-8921-3941">Aadhaar: 5412-8921-3941</div>
+      </div>
+
+      <div class="chat-input-bar">
+        <input type="text" class="chat-input" id="chat-input" placeholder="Type in English or Hinglish (e.g. 'Mother name is Sunita Devi, category OBC')...">
+        <button class="btn btn-primary" id="send-btn">Send ➔</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Profile Dossier -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🛡️ Verified Dossier</div>
+        <span class="badge-status badge-incomplete" id="status-badge">0% Complete</span>
+      </div>
+      <div class="panel-body">
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progress-bar" style="width: 0%;"></div>
+        </div>
+
+        <!-- Academic -->
+        <div class="section-title">Academic Qualifications</div>
+        <div class="field-row"><span class="field-label">Candidate Name</span><span class="field-val field-null" id="v-name">None</span></div>
+        <div class="field-row"><span class="field-label">Roll Number</span><span class="field-val field-null" id="v-roll">None</span></div>
+        <div class="field-row"><span class="field-label">Board</span><span class="field-val field-null" id="v-board">None</span></div>
+        <div class="field-row"><span class="field-label">Passing Year</span><span class="field-val field-null" id="v-year">None</span></div>
+        <div class="field-row"><span class="field-label">Percentage</span><span class="field-val field-null" id="v-pct">None</span></div>
+
+        <!-- Personal -->
+        <div class="section-title">Personal Details</div>
+        <div class="field-row"><span class="field-label">Father's Name</span><span class="field-val field-null" id="v-father">None</span></div>
+        <div class="field-row"><span class="field-label">Mother's Name</span><span class="field-val field-null" id="v-mother">None</span></div>
+        <div class="field-row"><span class="field-label">Date of Birth</span><span class="field-val field-null" id="v-dob">None</span></div>
+        <div class="field-row"><span class="field-label">Gender</span><span class="field-val field-null" id="v-gender">None</span></div>
+        <div class="field-row"><span class="field-label">Category</span><span class="field-val field-null" id="v-category">None</span></div>
+        <div class="field-row"><span class="field-label">Phone</span><span class="field-val field-null" id="v-phone">None</span></div>
+
+        <!-- Identity -->
+        <div class="section-title">Identity & Address</div>
+        <div class="field-row"><span class="field-label">Aadhaar (Masked)</span><span class="field-val field-null" id="v-aadhaar">None</span></div>
+        <div class="field-row"><span class="field-label">PAN Number</span><span class="field-val field-null" id="v-pan">None</span></div>
+        <div class="field-row"><span class="field-label">PIN Code</span><span class="field-val field-null" id="v-pin">None</span></div>
+
+        <a href="/api/export-pdf" class="btn btn-orange" id="pdf-download-btn" style="width: 100%; justify-content: center; margin-top: 16px;">
+          📄 Generate Official PDF Dossier
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = "";
+    let activeSessionId = sessionStorage.getItem("formsaathi_session_id") || null;
+
+    // Helper to supply headers including session identity
+    function getRequestHeaders(extra = {}) {
+      const headers = { ...extra };
+      if (activeSessionId) {
+        headers["X-Session-ID"] = activeSessionId;
+      }
+      return headers;
+    }
+
+    // Capture session ID returned by cookie or header
+    function trackSession(res, data) {
+      const sid = res.headers.get("X-Session-ID") || (data && data.session_id);
+      if (sid && sid !== activeSessionId) {
+        activeSessionId = sid;
+        sessionStorage.setItem("formsaathi_session_id", sid);
+      }
+      if (activeSessionId) {
+        const badge = document.getElementById("session-badge");
+        const display = document.getElementById("session-id-display");
+        if (badge && display) {
+          badge.style.display = "flex";
+          display.textContent = activeSessionId.substring(0, 8) + "...";
+        }
+      }
+    }
+
+    // DOM Elements
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImg = document.getElementById('preview-img');
+    const ocrLog = document.getElementById('ocr-log');
+    const progressBar = document.getElementById('progress-bar');
+    const statusBadge = document.getElementById('status-badge');
+    const resetBtn = document.getElementById('reset-btn');
+    const sampleMarksheetBtn = document.getElementById('sample-marksheet-btn');
+    const pdfDownloadBtn = document.getElementById('pdf-download-btn');
+    const pdfHeaderBtn = document.getElementById('pdf-header-btn');
+
+    function appendMessage(sender, html, isBot = false) {
+      const msg = document.createElement('div');
+      msg.className = `msg ${isBot ? 'msg-bot' : 'msg-user'}`;
+      msg.innerHTML = `<strong>${sender}:</strong> ${html.replace(/\n/g, '<br/>')}`;
+      chatMessages.appendChild(msg);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function renderProfile(profile, completionPct) {
+      function setField(id, val, suffix = '') {
+        const el = document.getElementById(id);
+        if (val !== null && val !== undefined) {
+          el.textContent = val + suffix;
+          el.className = "field-val field-verified";
+        } else {
+          el.textContent = "None";
+          el.className = "field-val field-null";
+        }
+      }
+
+      const p = profile.personal || {};
+      const a = profile.academic || {};
+      const id = profile.identity || {};
+      const ad = profile.address || {};
+
+      setField('v-name', p.full_name);
+      setField('v-father', p.father_name);
+      setField('v-mother', p.mother_name);
+      setField('v-dob', p.date_of_birth);
+      setField('v-gender', p.gender);
+      setField('v-category', p.category);
+      setField('v-phone', p.phone);
+
+      setField('v-roll', a.roll_number);
+      setField('v-board', a.board_or_university);
+      setField('v-year', a.passing_year);
+      setField('v-pct', a.percentage, '%');
+
+      let maskedAdh = id.aadhaar_number;
+      if (maskedAdh && maskedAdh.length === 12) {
+        maskedAdh = `XXXX-XXXX-${maskedAdh.slice(8)}`;
+      }
+      setField('v-aadhaar', maskedAdh);
+      setField('v-pan', id.pan_number);
+      setField('v-pin', ad.pincode);
+
+      progressBar.style.width = `${completionPct}%`;
+
+      if (completionPct >= 90) {
+        statusBadge.textContent = "Complete & Verified (100%)";
+        statusBadge.className = "badge-status badge-ready";
+      } else {
+        statusBadge.textContent = `Incomplete (${completionPct}%)`;
+        statusBadge.className = "badge-status badge-incomplete";
+      }
+    }
+
+    async function loadCurrentProfile() {
+      try {
+        const res = await fetch(`${API_BASE}/api/profile`, {
+          headers: getRequestHeaders(),
+          credentials: "include"
+        });
+        if (res.ok) {
+          const data = await res.json();
+          trackSession(res, data);
+          renderProfile(data.profile, data.completion_percentage);
+        }
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+      }
+    }
+
+    async function sendChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      appendMessage("You", text, false);
+      chatInput.value = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/chat`, {
+          method: "POST",
+          headers: getRequestHeaders({ "Content-Type": "application/json" }),
+          credentials: "include",
+          body: JSON.stringify({ message: text })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          trackSession(res, data);
+          appendMessage("Saathi", data.reply, true);
+          renderProfile(data.profile, data.completion_percentage);
+        } else {
+          appendMessage("Saathi", "⚠️ Sorry, there was an error processing your message.", true);
+        }
+      } catch (err) {
+        appendMessage("Saathi", "⚠️ Connection error to backend.", true);
+      }
+    }
+
+    sendBtn.addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendChat();
+    });
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        chatInput.value = chip.getAttribute('data-text');
+        sendChat();
+      });
+    });
+
+    // File Upload handling
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        uploadFile(e.target.files[0]);
+      }
+    });
+
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.style.borderColor = "#2563eb"; });
+    dropzone.addEventListener('dragleave', () => { dropzone.style.borderColor = "#cbd5e1"; });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = "#cbd5e1";
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        uploadFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    async function uploadFile(file) {
+      // 1. Client-side early size verification (10 MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        ocrLog.textContent = `❌ [Upload Rejected] File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the maximum allowed limit of 10 MB.`;
+        return;
+      }
+
+      // 2. Client-side early extension verification
+      const nameLower = file.name.toLowerCase();
+      if (nameLower.endsWith(".pdf")) {
+        ocrLog.textContent = "❌ [Upload Rejected] PDF format is not supported yet. Please upload a clear JPEG or PNG image scan.";
+        return;
+      }
+
+      const hasValidExt = nameLower.endsWith(".jpg") || nameLower.endsWith(".jpeg") || nameLower.endsWith(".png");
+      if (!hasValidExt) {
+        ocrLog.textContent = "❌ [Upload Rejected] Unsupported file type. Only .jpg, .jpeg, and .png images are permitted.";
+        return;
+      }
+
+      previewImg.src = URL.createObjectURL(file);
+      previewContainer.style.display = "block";
+      ocrLog.textContent = `[Ingestion Verified] ${file.name} (${(file.size / 1024).toFixed(1)} KB)\nRunning EasyOCR PyTorch text extraction...\nPlease wait...`;
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch(`${API_BASE}/api/upload`, {
+          method: "POST",
+          headers: getRequestHeaders(),
+          credentials: "include",
+          body: formData
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          trackSession(res, data);
+          ocrLog.textContent = `✅ [EasyOCR Extraction Succeeded]\nLines detected: ${data.extracted_lines_count}\n\nSample Extracted Text:\n` +
+            data.sample_lines.join("\n") +
+            `\n\nVerified Fields Mapped:\n` + JSON.stringify(data.parsed_fields, null, 2);
+
+          appendMessage("Saathi", data.assistant_message, true);
+          renderProfile(data.profile, data.completion_percentage);
+        } else {
+          const errData = await res.json().catch(() => ({ detail: "Upload failed." }));
+          ocrLog.textContent = `❌ [Upload Rejected - Status ${res.status}]\n${errData.detail || "Server validation error."}`;
+        }
+      } catch (err) {
+        ocrLog.textContent = `❌ [Error] Network connection failed: ${err.message}`;
+      }
+    }
+
+    // Sample Class 10 Marksheet Button
+    sampleMarksheetBtn.addEventListener('click', async () => {
+      ocrLog.textContent = "[EasyOCR] Loading sample marksheet from workspace (class10_marksheet.jpg)...";
+      try {
+        const res = await fetch("/class10_marksheet.jpg");
+        const blob = await res.blob();
+        const file = new File([blob], "class10_marksheet.jpg", { type: "image/jpeg" });
+        uploadFile(file);
+      } catch (err) {
+        ocrLog.textContent = "Could not fetch local class10_marksheet.jpg directly.";
+      }
+    });
+
+    // Reset Button
+    resetBtn.addEventListener('click', async () => {
+      if (!confirm("Are you sure you want to reset your applicant profile session?")) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/reset`, {
+          method: "POST",
+          headers: getRequestHeaders(),
+          credentials: "include"
+        });
+        if (res.ok) {
+          const data = await res.json();
+          trackSession(res, data);
+          renderProfile(data.profile, 0);
+          ocrLog.textContent = "Profile session reset. Awaiting document upload...";
+          previewContainer.style.display = "none";
+          appendMessage("Saathi", "Your session profile has been reset! Please upload your document or message me to start fresh.", true);
+        }
+      } catch (err) {
+        alert("Failed to reset profile session.");
+      }
+    });
+
+    // Initial check
+    loadCurrentProfile();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: formsaathi-ai
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: "pip install -r formsaathi/backend/requirements.txt"
+    startCommand: "uvicorn app.main:app --app-dir formsaathi/backend --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: PYTHONPATH
+        value: formsaathi/backend
