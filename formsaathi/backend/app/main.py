@@ -439,7 +439,17 @@ def reset_profile(request: Request, response: Response):
 # ---------------------------------------------------------------------------
 
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-frontend_dir = os.path.join(backend_dir, "frontend")
+formsaathi_root = os.path.dirname(backend_dir)
+
+candidates = [
+    os.path.join(formsaathi_root, "frontend"),
+    os.path.join(backend_dir, "frontend"),
+]
+frontend_dir = candidates[0]
+for c in candidates:
+    if os.path.exists(os.path.join(c, "index.html")):
+        frontend_dir = c
+        break
 
 def _find_workspace_root():
     cur = os.path.abspath(__file__)
