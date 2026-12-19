@@ -217,11 +217,18 @@ def build_citations(chunks_with_scores: List[Tuple[KnowledgeChunk, float]]) -> L
     return citations
 
 
+from app.services.ai_privacy import (
+    PrivacyRedactionError,
+    log_groq_failure,
+    redact_pii_for_external_ai,
+    safe_create_groq_client,
+)
+
 def answer_rag_query(
     query: str,
     top_k: int = 3,
     min_similarity: float = 0.20,
-    allow_cloud_ai: bool = True,
+    allow_cloud_ai: bool = False,
 ) -> RAGAnswer:
     """
     Core RAG answering pipeline:
@@ -288,16 +295,13 @@ def answer_rag_query(
                 is_grounded=False,
             )
 
-    # Check if GROQ API key is available and allowed by privacy consent for LLM synthesis
-    if allow_cloud_ai:
+    # Check if GROQ API key is available and allowed by explicit opt-in privacy consent
+    if allow_cloud_ai is True:
         groq_api_key = os.getenv("GROQ_API_KEY")
         if groq_api_key:
             try:
-                from groq import Groq
-                client = Groq(api_key=groq_api_key)
-                
                 context_text = "\n\n".join([f"--- OFFICIAL SOURCE: {c.provenance.title} ({c.provenance.issuing_authority}) ---\n{c.text}" for c, _ in matched])
-                
+
                 system_prompt = (
                     "You are FormSaathi AI, a rigorous Indian government form and official guideline assistant. "
                     "Answer the user query strictly using the official context provided below. "
@@ -308,13 +312,18 @@ def answer_rag_query(
                     "4. Be polite, precise, and format key points with bullet points.\n"
                     "5. Answer in the same language as the user query (English, Hindi, or Hinglish)."
                 )
-                
+
                 user_msg = f"<official_context>\n{context_text}\n</official_context>\n\nUser Question: {clean_q}"
-                
+
+                # Fail-closed privacy boundary: redact all outbound prompts before calling Groq
+                redacted_system = redact_pii_for_external_ai(system_prompt)
+                redacted_user = redact_pii_for_external_ai(user_msg)
+
+                client = safe_create_groq_client(groq_api_key)
                 chat_completion = client.chat.completions.create(
                     messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_msg},
+                        {"role": "system", "content": redacted_system},
+                        {"role": "user", "content": redacted_user},
                     ],
                     model="llama-3.3-70b-versatile",
                     temperature=0.1,
@@ -327,9 +336,10 @@ def answer_rag_query(
                     similarity_score=best_score,
                     is_grounded=True,
                 )
-            except Exception:
-                # Fall back to deterministic grounded synthesis on API error
-                pass
+            except PrivacyRedactionError as exc:
+                log_groq_failure(exc, "rag_synthesis_redaction")
+            except Exception as exc:
+                log_groq_failure(exc, "rag_synthesis")
 
     # Deterministic Grounded Synthesis (offline & zero-token fallback)
     # Extracts key sections and factual points directly from top matched chunks

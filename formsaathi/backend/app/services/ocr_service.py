@@ -7,18 +7,35 @@ and multi-page PDF documents.
 
 import os
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
 from app.models import OCRBoundingBox, OCRItem, OCRPageResult, DocumentOCRResult
 from app.services.image_preprocessing import preprocess_image, PreprocessingConfig
-from app.services.pdf_processing import render_pdf_to_page_images
+from app.services.pdf_processing import get_pdf_page_rotations, render_pdf_to_page_images
 
 LOW_CONFIDENCE_THRESHOLD = 0.60
 
 # Lazy initialization of EasyOCR reader to avoid slow server startup
 _reader = None
+_reader_lock = threading.Lock()
+
+
+class OCRDisabledError(RuntimeError):
+    """Raised when OCR is explicitly disabled in the current deployment profile (OCR_ENABLED=false)."""
+
+
+def is_ocr_enabled() -> bool:
+    """Return True unless OCR_ENABLED is explicitly disabled (e.g. free-tier 512MB cloud staging)."""
+    raw = os.getenv("OCR_ENABLED")
+    if raw is None:
+        return True
+    val = raw.strip().lower()
+    if val in ("0", "false", "no", "off"):
+        return False
+    return True
 
 def _get_ocr_dirs() -> tuple[str, str]:
     """Resolve local EasyOCR model storage paths."""
@@ -31,34 +48,45 @@ def _get_ocr_dirs() -> tuple[str, str]:
 
 
 def get_ocr_reader():
-    """Get or lazily instantiate EasyOCR Reader instance."""
+    """Get or lazily instantiate EasyOCR Reader instance thread-safely."""
+    if not is_ocr_enabled():
+        raise OCRDisabledError(
+            "OCR processing is disabled in this deployment profile (OCR_ENABLED=false)."
+        )
     global _reader
     if _reader is None:
-        import easyocr
-        models_dir, network_dir = _get_ocr_dirs()
-        # Fallback to standard reader if local models aren't available
-        try:
-            _reader = easyocr.Reader(
-                ["hi", "en"],
-                model_storage_directory=models_dir,
-                user_network_directory=network_dir,
-                download_enabled=False,
-                gpu=False
-            )
-        except Exception:
-            _reader = easyocr.Reader(["en"], gpu=False)
+        with _reader_lock:
+            if _reader is None:
+                import easyocr
+                models_dir, network_dir = _get_ocr_dirs()
+                # Fallback to standard reader if local models aren't available
+                try:
+                    _reader = easyocr.Reader(
+                        ["hi", "en"],
+                        model_storage_directory=models_dir,
+                        user_network_directory=network_dir,
+                        download_enabled=False,
+                        gpu=False
+                    )
+                except Exception:
+                    _reader = easyocr.Reader(["en"], gpu=False)
     return _reader
 
 
 def process_single_page_ocr(
     image_input: Union[bytes, np.ndarray],
     page_number: int = 1,
-    config: Optional[PreprocessingConfig] = None
+    config: Optional[PreprocessingConfig] = None,
+    page_rotation: int = 0,
 ) -> OCRPageResult:
     """
     Apply OpenCV preprocessing and detailed EasyOCR extraction on a single image/page.
     Preserves exact bounding box coordinates, float confidence scores, and low-confidence flags.
     """
+    if not is_ocr_enabled():
+        raise OCRDisabledError(
+            "OCR processing is disabled in this deployment profile (OCR_ENABLED=false)."
+        )
     reader = get_ocr_reader()
 
     # 1. OpenCV Preprocessing
@@ -107,12 +135,19 @@ def process_single_page_ocr(
     raw_lines = [item.text for item in items]
     avg_conf = round(sum(it.confidence for it in items) / len(items), 3) if items else 0.0
 
+    norm_rot = int(page_rotation) % 360
+    if norm_rot not in (0, 90, 180, 270):
+        norm_rot = 0
+
     return OCRPageResult(
         page_number=page_number,
         items=items,
         raw_lines=raw_lines,
         average_confidence=avg_conf,
         dimensions=prep_res.final_shape,
+        original_dimensions=prep_res.original_shape,
+        skew_angle_deg=round(float(prep_res.skew_angle_deg), 3),
+        rotation=norm_rot,
         preprocessing_applied=prep_res.steps_applied
     )
 
@@ -126,16 +161,26 @@ def process_document_ocr(
     Process an uploaded document (JPEG, PNG, or multi-page PDF) through the complete
     OpenCV preprocessing and EasyOCR extraction pipeline.
     """
+    if not is_ocr_enabled():
+        raise OCRDisabledError(
+            "OCR processing is disabled in this deployment profile (OCR_ENABLED=false)."
+        )
     filename_lower = filename.lower()
     is_pdf = filename_lower.endswith(".pdf") or file_bytes.startswith(b"%PDF")
 
     pages: List[OCRPageResult] = []
 
     if is_pdf:
-        # Multi-page PDF rasterization & per-page OCR
+        # Multi-page PDF rasterization & per-page OCR preserving original PDF rotation metadata
+        page_rotations = get_pdf_page_rotations(file_bytes)
         rendered_pages = render_pdf_to_page_images(file_bytes)
         for page_num, page_img in rendered_pages:
-            page_res = process_single_page_ocr(page_img, page_number=page_num, config=config)
+            page_res = process_single_page_ocr(
+                page_img,
+                page_number=page_num,
+                config=config,
+                page_rotation=page_rotations.get(page_num, 0),
+            )
             pages.append(page_res)
     else:
         # Single image OCR

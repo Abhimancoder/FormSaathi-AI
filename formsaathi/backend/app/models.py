@@ -457,6 +457,9 @@ class OCRPageResult(BaseModel):
     raw_lines: list[str] = []
     average_confidence: float = 0.0
     dimensions: tuple[int, int] = (0, 0)
+    original_dimensions: tuple[int, int] = (0, 0)
+    skew_angle_deg: float = 0.0
+    rotation: int = 0
     preprocessing_applied: list[str] = []
 
 
@@ -548,4 +551,377 @@ class DetectedFormStructure(BaseModel):
     tables_detected: int = 0
     checkboxes_detected: int = 0
     summary: str = ""
+    page_ocr_meta: dict[int, dict[str, Any]] = Field(default_factory=dict)
     created_at: float = Field(default_factory=time.time)
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Smart Profile-to-Form Mapping & Draft Models (Milestone 4.2)
+# ---------------------------------------------------------------------------
+
+class DraftFieldStatus(str, Enum):
+    """Lifecycle state of an individual field in a form draft."""
+    MAPPED = "mapped"          # Successfully mapped from profile with no conflict
+    UNMAPPED = "unmapped"      # No profile value available; needs applicant input
+    CONFLICT = "conflict"      # Form has pre-filled value that differs from profile
+    NEEDS_REVIEW = "needs_review"  # Ambiguous label, low confidence, or partial match
+    LOCKED = "locked"          # Verified/confirmed value; protected from silent overwrite
+
+
+class FieldProvenance(BaseModel):
+    """
+    Audit trail tracing the origin and verification provenance of a proposed field value.
+    Never invents data; preserves document name, source type, and confidence.
+    """
+    source_type: str = Field(..., description="'document', 'chat', 'manual', or 'unmapped'")
+    source_document: Optional[str] = Field(default=None, description="Filename of source document e.g. 'aadhaar.pdf'")
+    profile_key: Optional[str] = Field(default=None, description="Profile attribute path e.g. 'personal.full_name'")
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="Mapping & extraction confidence")
+    is_profile_verified: bool = Field(default=False, description="True if profile key is confirmed in verified_fields")
+    timestamp: float = Field(default_factory=time.time, description="Unix timestamp of mapping resolution")
+
+
+class FormDraftField(BaseModel):
+    """
+    Representation of a form field within an active fillable draft.
+    Holds existing form value, suggested profile value, conflict explanation,
+    and current accepted value.
+    """
+    field_id: str
+    label: str
+    label_hi: Optional[str] = None
+    field_type: FormFieldType = FormFieldType.TEXT
+    section_type: str = "personal_information"
+    section_title: str = "Personal Information"
+    is_required: bool = False
+    is_optional: bool = False
+    requirement_source: str = "default"
+    existing_value: Optional[str] = None
+    suggested_value: Optional[str] = None
+    final_value: Optional[str] = None
+    status: DraftFieldStatus = DraftFieldStatus.UNMAPPED
+    provenance: Optional[FieldProvenance] = None
+    is_locked: bool = False
+    has_conflict: bool = False
+    conflict_details: Optional[dict[str, Any]] = None
+    requires_review: bool = False
+    review_reason: Optional[str] = None
+    choices: list[str] = Field(default_factory=list)
+    page_number: int = 1
+    bbox: Optional[OCRBoundingBox] = None
+
+
+class FormDraftSection(BaseModel):
+    """Sectional grouping of draft fields."""
+    section_id: str
+    section_type: str
+    title_en: str
+    title_hi: str
+    fields: list[FormDraftField] = Field(default_factory=list)
+
+
+class FormDraftState(BaseModel):
+    """
+    Active working draft representing mapped form values, conflicts, and verification state.
+    """
+    draft_id: str
+    form_id: str
+    filename: str
+    total_fields: int = 0
+    mapped_fields_count: int = 0
+    unmapped_fields_count: int = 0
+    conflict_fields_count: int = 0
+    needs_review_count: int = 0
+    locked_fields_count: int = 0
+    sections: list[FormDraftSection] = Field(default_factory=list)
+    fields: list[FormDraftField] = Field(default_factory=list)
+    completion_percentage: int = 0
+    created_at: float = Field(default_factory=time.time)
+    updated_at: float = Field(default_factory=time.time)
+
+
+class UpdateDraftFieldRequest(BaseModel):
+    """Request schema for applicant manual review, edit, or conflict resolution."""
+    field_id: str
+    value: Optional[str] = None
+    action: str = Field(default="update", description="'update', 'accept_suggested', 'accept_existing', 'lock', 'unlock'")
+    reason: Optional[str] = None
+
+
+class UpdateDraftFieldResponse(BaseModel):
+    """Response schema following a field update on the draft."""
+    status: str = "success"
+    message: str
+    field: Optional[FormDraftField] = None
+    draft_summary: Optional[dict[str, int]] = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Guided Form Completion Assistant Models (Milestone 4.3)
+# ---------------------------------------------------------------------------
+
+class FieldGuidanceInfo(BaseModel):
+    """
+    Multilingual pedagogical guidance and explanation for an individual form field,
+    explaining field meaning, purpose, expected format, requirement status, and examples.
+    """
+    field_id: str
+    field_index: int = 1
+    total_fields: int = 1
+    label: str
+    label_hi: Optional[str] = None
+    section_title: str
+    language: str = "en"  # "en", "hi", "hinglish"
+    meaning: str
+    purpose: str
+    expected_format: str
+    requirement_status: str = "unknown"  # "mandatory", "optional", "unknown"
+    requirement_explanation: str
+    examples: list[str] = Field(default_factory=list)
+    example_disclaimer: str = "EXAMPLE ONLY — NOT THE APPLICANT'S PERSONAL DATA"
+    suggested_value: Optional[str] = None
+    existing_value: Optional[str] = None
+    final_value: Optional[str] = None
+    status: DraftFieldStatus = DraftFieldStatus.UNMAPPED
+    is_locked: bool = False
+    has_conflict: bool = False
+    conflict_details: Optional[dict[str, Any]] = None
+    provenance: Optional[FieldProvenance] = None
+    supporting_documents: list[str] = Field(default_factory=list)
+    choices: list[str] = Field(default_factory=list)
+    requires_review: bool = False
+    review_reason: Optional[str] = None
+
+
+class ConfirmFieldStepRequest(BaseModel):
+    """Request schema for applicant field confirmation, edit, skip, or rejection."""
+    field_id: str
+    action: str = Field(default="accept", description="'accept', 'edit', 'reject', 'skip', 'previous', 'next'")
+    value: Optional[str] = None
+    language: str = Field(default="en", description="'en', 'hi', or 'hinglish'")
+
+
+class ConfirmFieldStepResponse(BaseModel):
+    """Response returned after processing an applicant's guidance action."""
+    success: bool = True
+    message: str
+    action_taken: str
+    updated_field: Optional[FormDraftField] = None
+    current_step: Optional[FieldGuidanceInfo] = None
+    next_field_id: Optional[str] = None
+    previous_field_id: Optional[str] = None
+    is_completed: bool = False
+    progress_percentage: int = 0
+    draft_summary: Optional[dict[str, int]] = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Missing Information & Document Checklist Models (Milestone 4.4)
+# ---------------------------------------------------------------------------
+
+class MissingFieldItem(BaseModel):
+    """Itemized detail of an individual field requiring applicant action or input."""
+    field_id: str
+    label: str
+    section_title: str
+    requirement_classification: str = "unknown"  # "explicitly_mandatory", "explicitly_optional", "unknown"
+    explanation: str
+    current_status: str  # "unmapped", "unconfirmed", "conflict", "needs_review"
+    recommended_action: str
+    suggested_value: Optional[str] = None
+    existing_value: Optional[str] = None
+
+
+class MissingInformationAnalysis(BaseModel):
+    """Comprehensive readiness and missing information audit for the active application."""
+    total_detected_fields: int = 0
+    completed_fields_count: int = 0
+    missing_fields_count: int = 0
+    unconfirmed_fields_count: int = 0
+    conflicting_fields_count: int = 0
+    needs_review_count: int = 0
+    mandatory_incomplete_count: int = 0
+    optional_incomplete_count: int = 0
+    unknown_status_incomplete_count: int = 0
+    readiness_status: str = "assessable"  # "assessable" or "not_assessable"
+    readiness_percentage: int = 0
+    readiness_explanation: str = ""
+    missing_items: list[MissingFieldItem] = Field(default_factory=list)
+    created_at: float = Field(default_factory=time.time)
+
+
+class ChecklistEvidenceLevel(str, Enum):
+    """Hierarchy of evidence substantiating a document requirement."""
+    LEVEL_1_FORM_EVIDENCE = "Level 1: Uploaded Form Evidence"
+    LEVEL_2_OFFICIAL_SOURCE = "Level 2: Verified Official Source"
+    LEVEL_3_GENERAL_GUIDANCE = "Level 3: General Guidance"
+    LEVEL_4_INSUFFICIENT_EVIDENCE = "Level 4: Insufficient Evidence"
+
+
+class ChecklistRequirementClassification(str, Enum):
+    """Institutional requirement classification for supporting documents."""
+    EXPLICITLY_REQUIRED = "explicitly_required"
+    OFFICIALLY_SUPPORTED = "officially_supported"
+    SUGGESTED_FOR_VERIFICATION = "suggested_for_verification"
+    UNKNOWN = "unknown"
+    NOT_REQUIRED = "not_required"
+
+
+class DocumentVerificationStatus(str, Enum):
+    """Lifecycle status of a citizen supporting document."""
+    NOT_PROVIDED = "not_provided"
+    UPLOADED = "uploaded"
+    UNDER_REVIEW = "under_review"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    NEEDS_REPLACEMENT = "needs_replacement"
+
+
+class ChecklistEvidenceDetails(BaseModel):
+    """Specific provenance details grounding a document recommendation."""
+    page_number: Optional[int] = None
+    detected_instruction: Optional[str] = None
+    issuing_authority: Optional[str] = None
+    official_source_title: Optional[str] = None
+    source_url: Optional[str] = None
+    section_or_rule: Optional[str] = None
+    publication_date: Optional[str] = None
+    last_verified_date: Optional[str] = None
+    is_verified_source: bool = False
+    source_verification_status: str = "unverified"  # "unverified" or "verified"
+
+
+class DocumentChecklistItem(BaseModel):
+    """Detailed checklist entry for an individual required or recommended supporting document."""
+    checklist_id: str
+    document_name: str
+    document_category: str  # "academic", "identity", "reservation", "income", "domicile", "photograph", "signature", "other"
+    related_field_ids: list[str] = Field(default_factory=list)
+    reason: str
+    requirement_classification: ChecklistRequirementClassification = ChecklistRequirementClassification.UNKNOWN
+    evidence_level: ChecklistEvidenceLevel = ChecklistEvidenceLevel.LEVEL_4_INSUFFICIENT_EVIDENCE
+    evidence_details: Optional[ChecklistEvidenceDetails] = None
+    verification_status: DocumentVerificationStatus = DocumentVerificationStatus.NOT_PROVIDED
+    uploaded_filename: Optional[str] = None
+    applicant_action: str = ""
+    confidence: float = 1.0
+    last_updated_at: float = Field(default_factory=time.time)
+
+
+class DocumentChecklistResponse(BaseModel):
+    """Structured response containing applicant-specific supporting document requirements."""
+    form_id: str
+    filename: str
+    total_documents_identified: int = 0
+    explicitly_required_count: int = 0
+    officially_supported_count: int = 0
+    suggested_count: int = 0
+    uploaded_count: int = 0
+    verified_count: int = 0
+    pending_action_count: int = 0
+    items: list[DocumentChecklistItem] = Field(default_factory=list)
+
+
+class ApplicantActionTask(BaseModel):
+    """Actionable task requiring applicant attention prior to application finalization."""
+    task_id: str
+    task_type: str  # "provide_missing_info", "review_unconfirmed", "resolve_conflict", "upload_document", "verify_requirement"
+    title: str
+    explanation: str
+    related_field_id: Optional[str] = None
+    related_checklist_id: Optional[str] = None
+    priority: str = "medium"  # "high", "medium", "low"
+    status: str = "pending"   # "pending", "in_progress", "completed", "skipped"
+    suggested_action: str
+    reason: str
+    deadline: Optional[str] = None
+
+
+class ActionTasksResponse(BaseModel):
+    """Response containing ordered actionable tasks for the applicant."""
+    total_tasks: int = 0
+    pending_tasks_count: int = 0
+    completed_tasks_count: int = 0
+    high_priority_count: int = 0
+    tasks: list[ApplicantActionTask] = Field(default_factory=list)
+
+
+class UpdateChecklistStatusRequest(BaseModel):
+    """Request to update an individual document verification status."""
+    checklist_id: str
+    status: DocumentVerificationStatus
+    uploaded_filename: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class UpdateActionTaskStatusRequest(BaseModel):
+    """Request to update applicant task status."""
+    task_id: str
+    status: str  # "completed", "skipped", "pending", "in_progress"
+    notes: Optional[str] = None
+
+
+
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Original Form-Preserving Draft PDF Generation Models (Milestone 4.5)
+# ---------------------------------------------------------------------------
+
+class DraftPDFMode(str, Enum):
+    """Rendering mode chosen by DraftPDFGeneratorService."""
+    ORIGINAL_OVERLAY = "original_overlay"
+    STRUCTURED_FALLBACK = "structured_fallback"
+
+
+class GenerateDraftPDFRequest(BaseModel):
+    """Request payload to generate a watermarked, applicant-reviewed draft PDF."""
+    applicant_confirmed: bool = Field(
+        default=False,
+        description="Must be explicitly True confirming the applicant reviewed all included values."
+    )
+    confirmed_field_ids: list[str] = Field(
+        default_factory=list,
+        description="Field IDs explicitly confirmed by the applicant during final review."
+    )
+    expected_draft_hash: str = Field(
+        ...,
+        min_length=32,
+        max_length=64,
+        description="Mandatory draft revision hash captured at review time to invalidate stale confirmations."
+    )
+    language: str = Field(default="en", description="Language code ('en', 'hi', 'hinglish').")
+
+
+class DraftPDFFieldPlacement(BaseModel):
+    """Coordinate and inclusion audit record for a single field in the generated draft PDF."""
+    field_id: str
+    label: str
+    value_masked: Optional[str] = None
+    status: str  # "included", "excluded_conflict", "excluded_unconfirmed", "excluded_missing", "fallback_list"
+    page_number: int = 1
+    x_pt: Optional[float] = None
+    y_pt: Optional[float] = None
+    aligned: bool = False
+
+
+class GeneratedDraftPDFMetadata(BaseModel):
+    """Client-safe metadata returned after generating a session-isolated Draft PDF."""
+    draft_id: str
+    reference_code: str
+    filename: str
+    mode: DraftPDFMode
+    is_aligned_with_original: bool
+    alignment_note: str
+    total_pages: int = 1
+    page_dimensions: list[dict[str, Any]] = Field(default_factory=list)
+    placed_fields_count: int = 0
+    excluded_conflicts_count: int = 0
+    excluded_unconfirmed_count: int = 0
+    missing_mandatory_count: int = 0
+    warnings: list[str] = Field(default_factory=list)
+    placements: list[DraftPDFFieldPlacement] = Field(default_factory=list)
+    watermark_text: str
+    generated_at: str
+    download_url: str

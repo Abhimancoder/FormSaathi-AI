@@ -13,7 +13,7 @@ Guarantees:
 """
 
 import io
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import cv2
 import numpy as np
@@ -60,6 +60,24 @@ def validate_pdf_structure(pdf_bytes: bytes) -> int:
     return page_count
 
 
+def get_pdf_page_rotations(pdf_bytes: bytes) -> Dict[int, int]:
+    """
+    Extract normalized 1-indexed page rotation metadata (0, 90, 180, 270)
+    from a validated PDF without altering its contents.
+    """
+    validate_pdf_structure(pdf_bytes)
+    doc = pdfium.PdfDocument(pdf_bytes)
+    rotations: Dict[int, int] = {}
+    try:
+        for page_idx in range(len(doc)):
+            page = doc[page_idx]
+            rot = (int(page.get_rotation()) if hasattr(page, "get_rotation") else 0) % 360
+            rotations[page_idx + 1] = rot if rot in (0, 90, 180, 270) else 0
+    finally:
+        doc.close()
+    return rotations
+
+
 def render_pdf_to_page_images(
     pdf_bytes: bytes,
     scale: float = DEFAULT_RENDER_SCALE,
@@ -78,16 +96,23 @@ def render_pdf_to_page_images(
         page_num = page_idx + 1
         page = doc[page_idx]
 
-        # Calculate bounding dimensions to enforce max_dimension
+        # Canonical visual coordinate system: apply PDF /Rotate (0, 90, 180, 270) consistently
         raw_width, raw_height = page.get_size()
+        rotation = (int(page.get_rotation()) if hasattr(page, "get_rotation") else 0) % 360
+        if rotation not in (0, 90, 180, 270):
+            rotation = 0
+
+        vis_width = raw_height if rotation in (90, 270) else raw_width
+        vis_height = raw_width if rotation in (90, 270) else raw_height
+
         effective_scale = scale
 
         # Scale down if requested scale exceeds max dimension
-        if (raw_width * effective_scale) > max_dimension or (raw_height * effective_scale) > max_dimension:
-            effective_scale = min(max_dimension / raw_width, max_dimension / raw_height)
+        if (vis_width * effective_scale) > max_dimension or (vis_height * effective_scale) > max_dimension:
+            effective_scale = min(max_dimension / vis_width, max_dimension / vis_height)
 
-        # Render page via PDFium
-        pil_img = page.render(scale=effective_scale).to_pil()
+        # Render page via PDFium in canonical visual orientation
+        pil_img = page.render(scale=effective_scale, rotation=rotation).to_pil()
 
         # Convert to OpenCV BGR array
         rgb_array = np.array(pil_img)

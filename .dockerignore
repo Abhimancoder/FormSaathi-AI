@@ -1,0 +1,72 @@
+# Secrets and local environment configuration
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python virtual environments and caches
+.venv/
+.venv-local/
+venv/
+env/
+ENV/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Git metadata
+.git/
+.gitignore
+.gitattributes
+
+# Tests, backups, scratch scripts, and milestone reports
+formsaathi/backend/tests
+formsaathi/backend/tests/
+formsaathi/backend/app/backup_milestone*
+**/backup_milestone*
+scratch/
+MILESTONE_*.md
+PHASE*.md
+*REPORT.md
+*AUDIT.md
+*GUIDE.md
+API_DOCUMENTATION.md
+
+# Local EasyOCR weights, temporary uploads, generated PDFs, and logs
+*.pth
+*.pt
+*.bin
+*.onnx
+easyocr_models/
+**/easyocr_models/
+tmp/
+temp/
+*.log
+
+# Presentation / local demo assets not required for core API runtime
+*.pptx
+create_presentation.py
+START_*.bat
+FormSaathi_Presentation*
+demo_app.html
+
+# IDE and OS artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

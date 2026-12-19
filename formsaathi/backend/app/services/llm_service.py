@@ -11,6 +11,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from dotenv import load_dotenv
 
+from app.services.ai_privacy import (
+    PrivacyRedactionError,
+    log_groq_failure,
+    redact_pii_for_external_ai,
+    safe_create_groq_client,
+)
+
 # Load backend/.env if present
 env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env")
 load_dotenv(env_path)
@@ -174,17 +181,14 @@ def rule_based_extract(text: str) -> Dict[str, Any]:
     }
 
 
-def extract_entities_from_message(user_message: str, allow_cloud_ai: bool = True) -> Dict[str, Any]:
+def extract_entities_from_message(user_message: str, allow_cloud_ai: bool = False) -> Dict[str, Any]:
     """
     Extract form entities from conversational text.
-    Uses Groq LLM if configured and privacy consent is granted;
+    Uses Groq LLM only when explicit opt-in consent is granted AND PII redaction succeeds;
     otherwise defaults strictly to the reliable local rule-based extractor.
     """
-    if allow_cloud_ai and _is_valid_groq_key(GROQ_API_KEY):
+    if allow_cloud_ai is True and _is_valid_groq_key(GROQ_API_KEY):
         try:
-            from groq import Groq
-            client = Groq(api_key=GROQ_API_KEY)
-
             system_prompt = (
                 "You are an entity extractor for Indian application forms. "
                 "Extract any mentioned applicant details into a JSON object matching this schema:\n"
@@ -199,21 +203,27 @@ def extract_entities_from_message(user_message: str, allow_cloud_ai: bool = True
                 "Only return valid JSON, nothing else."
             )
 
+            # Fail-closed privacy boundary: redact all outbound prompts before creating/calling Groq client
+            redacted_system = redact_pii_for_external_ai(system_prompt)
+            redacted_user = redact_pii_for_external_ai(user_message)
+
+            client = safe_create_groq_client(GROQ_API_KEY)
             completion = client.chat.completions.create(
                 model=GROQ_MODEL,
                 messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message}
+                    {"role": "system", "content": redacted_system},
+                    {"role": "user", "content": redacted_user},
                 ],
                 temperature=0.0,
-                response_format={"type": "json_object"}
+                response_format={"type": "json_object"},
             )
             raw_content = completion.choices[0].message.content
             parsed = json.loads(raw_content)
             return parsed
-        except Exception:
-            # Fall back to rule-based extraction on any Groq error
-            pass
+        except PrivacyRedactionError as exc:
+            log_groq_failure(exc, "entity_extraction_redaction")
+        except Exception as exc:
+            log_groq_failure(exc, "entity_extraction")
 
     return rule_based_extract(user_message)
 

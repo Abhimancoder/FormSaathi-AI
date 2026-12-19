@@ -142,14 +142,10 @@ def generate_application_pdf(profile: ApplicantProfile) -> bytes:
 
     # 3. Identity Details
     elements.append(Paragraph("2. Identity Credentials", sec_header_style))
-    # Mask first 8 digits of Aadhaar for safety
-    masked_aadhaar = None
-    if profile.identity.aadhaar_number:
-        clean_adh = profile.identity.aadhaar_number
-        if len(clean_adh) == 12:
-            masked_aadhaar = f"XXXX-XXXX-{clean_adh[8:]}"
-        else:
-            masked_aadhaar = clean_adh
+    # Mask first 8 digits of Aadhaar using shared UIDAI masking utility
+    from app.services.form_filler_service import mask_aadhaar_value
+
+    masked_aadhaar = mask_aadhaar_value(profile.identity.aadhaar_number)
 
     id_data = [
         [("Aadhaar Number", masked_aadhaar), ("PAN Card Number", profile.identity.pan_number)],

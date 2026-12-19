@@ -853,16 +853,27 @@ def analyze_form_document(
     page_numbers: List[int] = []
     all_ocr_items: List[OCRItem] = []
 
+    page_ocr_meta: Dict[int, Dict[str, Any]] = {}
     for page in ocr_result.pages:
         for line in page.raw_lines:
             flat_lines.append(line)
             page_numbers.append(page.page_number)
         all_ocr_items.extend(page.items)
+        page_ocr_meta[page.page_number] = {
+            "ocr_width": page.dimensions[0],
+            "ocr_height": page.dimensions[1],
+            "original_width": page.original_dimensions[0],
+            "original_height": page.original_dimensions[1],
+            "skew_angle_deg": page.skew_angle_deg,
+            "rotation": page.rotation,
+        }
 
-    return detect_form_structure(
+    detected = detect_form_structure(
         lines=flat_lines,
         filename=filename,
         page_numbers=page_numbers,
         ocr_items=all_ocr_items,
         total_pages=ocr_result.total_pages,
     )
+    detected.page_ocr_meta = page_ocr_meta
+    return detected

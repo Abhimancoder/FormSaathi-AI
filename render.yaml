@@ -1,13 +1,35 @@
 services:
   - type: web
     name: formsaathi-ai
-    env: python
+    runtime: docker
     region: oregon
+    # Explicit Free tier (512 MB RAM, 0.1 CPU, ₹0/month). No paid disks, workers, or autoscaling.
     plan: free
-    buildCommand: "pip install -r formsaathi/backend/requirements.txt"
-    startCommand: "uvicorn app.main:app --app-dir formsaathi/backend --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/health
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.0
+      - key: ENV
+        value: staging
       - key: PYTHONPATH
         value: formsaathi/backend
+      - key: OCR_ENABLED
+        value: "false"
+      - key: SESSION_STORAGE_BACKEND
+        value: redis
+      - key: RATE_LIMIT_STORAGE_BACKEND
+        value: redis
+      - key: SECURE_COOKIES
+        value: "true"
+      - key: TRUSTED_PROXY
+        value: "true"
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: ENABLE_DEMO_ROUTES
+        value: "false"
+      - key: LOG_FORMAT
+        value: json
+      - key: REDIS_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

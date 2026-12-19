@@ -40,6 +40,23 @@ from app.services.form_structure_detector import (
     detect_form_structure,
     analyze_form_document,
 )
+from app.services.form_filler_service import (
+    FormFillerService,
+    mask_aadhaar_value,
+    normalize_string_value,
+    are_values_equivalent,
+)
+from app.services.guidance_service import (
+    FormGuidanceService,
+    GUIDANCE_DICTIONARY,
+    EXAMPLE_DISCLAIMERS,
+)
+from app.services.missing_information_service import MissingInformationService
+from app.services.document_checklist_service import (
+    DocumentChecklistService,
+    OFFICIAL_KNOWLEDGE_GUIDELINES,
+)
+from app.services.draft_pdf_generator import DraftPDFGeneratorService
 
 __all__ = [
     "extract_text_from_image",
@@ -75,4 +92,15 @@ __all__ = [
     "build_field_mappings",
     "detect_form_structure",
     "analyze_form_document",
+    "FormFillerService",
+    "mask_aadhaar_value",
+    "normalize_string_value",
+    "are_values_equivalent",
+    "FormGuidanceService",
+    "GUIDANCE_DICTIONARY",
+    "EXAMPLE_DISCLAIMERS",
+    "MissingInformationService",
+    "DocumentChecklistService",
+    "OFFICIAL_KNOWLEDGE_GUIDELINES",
+    "DraftPDFGeneratorService",
 ]
